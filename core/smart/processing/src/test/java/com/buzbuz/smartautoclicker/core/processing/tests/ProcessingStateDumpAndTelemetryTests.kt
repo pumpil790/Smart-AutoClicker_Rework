@@ -201,7 +201,7 @@ class ProcessingStateDumpAndTelemetryTests {
         )
         every { mockImageDetector.readText(any(), any()) } returns TextReadResult(
             text = "Хочу лучше узнать Долину.",
-            confidence = 0.99f,
+            confidence = 0.99,
             boundingBox = Rect(300, 675, 540, 725),
         )
 

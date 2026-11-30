@@ -60,6 +60,22 @@ namespace smartautoclicker {
         /** Returns adaptive minimum similarity threshold based on target length in codepoints. */
         static float getAdaptiveMinSimilarity(size_t targetCodepoints);
 
+        /**
+         * Converts UI allowed-difference threshold (0..100, where 20 means 80% match required)
+         * into the minimum required score percentage in [1..100].
+         */
+        static int getRequiredScorePercent(int threshold);
+
+        /**
+         * Combines the adaptive length-based similarity floor with the user threshold requirement.
+         */
+        static float getEffectiveMinSimilarity(size_t targetCodepoints, int threshold);
+
+        /**
+         * Checks whether a similarity score in [0..100] meets the required score derived from threshold.
+         */
+        static bool isTextScoreDetected(float scorePercent, int threshold);
+
         /** Computes codepoint Damerau-Levenshtein similarity between two normalized sequences. */
         static float similarity(
                 const std::vector<uint32_t>& recognized,

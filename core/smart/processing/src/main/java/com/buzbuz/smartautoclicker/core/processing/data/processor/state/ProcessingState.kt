@@ -18,6 +18,8 @@ package com.buzbuz.smartautoclicker.core.processing.data.processor.state
 
 import android.content.Context
 
+import com.buzbuz.smartautoclicker.core.base.Dumpable
+import com.buzbuz.smartautoclicker.core.base.addDumpTabulationLvl
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition
 import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
@@ -25,6 +27,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
 import com.buzbuz.smartautoclicker.core.domain.wordlists.IWordlistRepository
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingListener
+import java.io.PrintWriter
 
 internal class ProcessingState(
     screenEvents: List<ScreenEvent>,
@@ -39,7 +42,8 @@ internal class ProcessingState(
     private val cooldownState: CooldownsState = CooldownsState(),
     private val stringVariablesState: StringVariablesState = StringVariablesState(screenEvents, wordlistRepository),
 ) : IBroadcastsState by broadcastsState, ICountersState by countersState, ITimersState by timersState,
-    IEventsState by eventsState, ICooldownsState by cooldownState, IStringVariablesState by stringVariablesState {
+    IEventsState by eventsState, ICooldownsState by cooldownState, IStringVariablesState by stringVariablesState,
+    Dumpable {
 
     init {
         eventsState.setEventStateListener(object : EventStateListener {
@@ -79,5 +83,44 @@ internal class ProcessingState(
 
         cooldownState.removeCooldown(event)
         progressListener?.onEventStateChanged(event = event, newValue = false)
+    }
+
+    override fun dump(writer: PrintWriter, prefix: CharSequence) {
+        val contentPrefix = prefix.addDumpTabulationLvl()
+        val itemPrefix = contentPrefix.addDumpTabulationLvl()
+
+        writer.apply {
+            append(prefix).println("* ProcessingState:")
+
+            val screenEvents = eventsState.getScreenEvents()
+            append(contentPrefix).println("- ScreenEvents (${screenEvents.size}):")
+            screenEvents.forEach { event ->
+                val status = if (eventsState.isEventEnabled(event.id.databaseId)) "ENABLED" else "DISABLED"
+                append(itemPrefix)
+                    .append("[$status] id=${event.id.databaseId} prio=${event.priority} name=\"${event.name}\"")
+                    .println()
+            }
+
+            val triggerEvents = eventsState.getTriggerEvents()
+            append(contentPrefix).println("- TriggerEvents (${triggerEvents.size}):")
+            triggerEvents.forEach { event ->
+                val status = if (eventsState.isEventEnabled(event.id.databaseId)) "ENABLED" else "DISABLED"
+                append(itemPrefix)
+                    .append("[$status] id=${event.id.databaseId} name=\"${event.name}\"")
+                    .println()
+            }
+
+            val counters = countersState.getAllCountersSnapshot()
+            append(contentPrefix).println("- Counters (${counters.size}):")
+            counters.forEach { (name, value) ->
+                append(itemPrefix).append("$name=$value").println()
+            }
+
+            val stringVars = stringVariablesState.getAllStringVariablesSnapshot()
+            append(contentPrefix).println("- StringVariables (${stringVars.size}):")
+            stringVars.forEach { (name, value) ->
+                append(itemPrefix).append("$name=\"$value\"").println()
+            }
+        }
     }
 }

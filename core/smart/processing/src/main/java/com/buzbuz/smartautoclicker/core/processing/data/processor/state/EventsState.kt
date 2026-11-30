@@ -20,6 +20,7 @@ import com.buzbuz.smartautoclicker.core.base.interfaces.sortedByPriority
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
 import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.model.event.TriggerEvent
+import java.util.concurrent.ConcurrentHashMap
 
 interface IEventsState {
 
@@ -119,8 +120,8 @@ internal class EventsState(
 
 private class EventList<T : Event>(events: List<T>) {
 
-    /** Set of enabled events ids. */
-    private val enabledEventsMap: MutableMap<Long, T> = mutableMapOf()
+    /** Set of enabled events ids (thread-safe for adb dumpsys inspection). */
+    private val enabledEventsMap: MutableMap<Long, T> = ConcurrentHashMap()
     /** Map of the all events. */
     private val eventsMap: Map<Long, T> = buildMap {
         events.forEach { event ->

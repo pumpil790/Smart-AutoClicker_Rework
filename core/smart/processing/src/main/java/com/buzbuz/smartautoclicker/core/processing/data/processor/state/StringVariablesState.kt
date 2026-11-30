@@ -22,10 +22,12 @@ import com.buzbuz.smartautoclicker.core.domain.model.condition.TextListCompareMo
 import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.wordlists.IWordlistRepository
 import com.buzbuz.smartautoclicker.core.domain.wordlists.TextMatchingUtils
+import java.util.concurrent.ConcurrentHashMap
 
 internal interface IStringVariablesState {
     fun getStringVariable(name: String): String?
     fun setStringVariable(name: String, value: String)
+    fun getAllStringVariablesSnapshot(): Map<String, String>
     fun getWordlistEntries(listName: String): List<String>
     fun appendToWordlist(
         listName: String,
@@ -40,7 +42,7 @@ internal class StringVariablesState(
     private val wordlistRepository: IWordlistRepository? = null,
 ) : IStringVariablesState {
 
-    private val stringVariables: MutableMap<String, String> = mutableMapOf()
+    private val stringVariables: MutableMap<String, String> = ConcurrentHashMap()
     private val wordlistCache: MutableMap<String, MutableList<String>> = mutableMapOf()
 
     fun onProcessingStarted() {
@@ -85,6 +87,9 @@ internal class StringVariablesState(
         if (key.isEmpty()) return
         stringVariables[key] = value.trim()
     }
+
+    override fun getAllStringVariablesSnapshot(): Map<String, String> =
+        stringVariables.toSortedMap()
 
     override fun getWordlistEntries(listName: String): List<String> {
         val key = normalizeKey(listName)

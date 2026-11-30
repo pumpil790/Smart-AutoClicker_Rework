@@ -48,6 +48,7 @@ add_library( # Sets the name of the library.
         main/cpp/detector/matching/color/color_matcher.hpp
         main/cpp/detector/matching/color/color_matching_result.cpp
         main/cpp/detector/matching/color/color_matching_result.hpp
+        main/cpp/detector/matching/template/template_color_utils.hpp
         main/cpp/detector/matching/template/template_matcher.cpp
         main/cpp/detector/matching/template/template_matcher.hpp
         main/cpp/detector/matching/template/template_matching_result.cpp
@@ -62,6 +63,7 @@ add_library( # Sets the name of the library.
         main/cpp/detector/matching/text/recognition/text_recognizer_result.hpp
         main/cpp/detector/matching/text/recognition/text_tiling_utils.cpp
         main/cpp/detector/matching/text/recognition/text_tiling_utils.hpp
+        main/cpp/detector/matching/text/ocr_frame_cache.hpp
         main/cpp/detector/matching/text/text_matcher.cpp
         main/cpp/detector/matching/text/text_matcher.hpp
         main/cpp/detector/matching/text/text_matcher_debugger.hpp

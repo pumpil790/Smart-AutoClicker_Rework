@@ -27,6 +27,7 @@ import com.buzbuz.smartautoclicker.code.smart.detectionmodels.text.OCRModelsRepo
 import com.buzbuz.smartautoclicker.code.smart.detectionmodels.text.domain.OCRAlphabet
 import com.buzbuz.smartautoclicker.code.smart.detectionmodels.text.domain.OCRModel
 import com.buzbuz.smartautoclicker.code.smart.detectionmodels.text.domain.OCRModelState
+import com.buzbuz.smartautoclicker.core.base.addDumpTabulationLvl
 import com.buzbuz.smartautoclicker.core.base.data.AppComponentsProvider
 import com.buzbuz.smartautoclicker.core.base.di.Dispatcher
 import com.buzbuz.smartautoclicker.core.base.di.HiltCoroutineDispatchers.IO
@@ -60,6 +61,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+import java.io.PrintWriter
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.max
@@ -90,7 +92,7 @@ class DetectorEngine @Inject constructor(
 ) {
 
     /** Process the events conditions to detect them on the screen. */
-    private var scenarioProcessor: ScenarioProcessor? = null
+    @Volatile private var scenarioProcessor: ScenarioProcessor? = null
     /** Detect the condition images on the screen image. */
     private var imageDetector: ImageDetector? = null
 
@@ -453,6 +455,15 @@ class DetectorEngine @Inject constructor(
             .sumOf { (_, width, height) -> width.toArgbBytes(height) }
 
         return conditionsBytes + 2 * scaledScreenSize.x.toArgbBytes(scaledScreenSize.y)
+    }
+
+    internal fun dump(writer: PrintWriter, prefix: CharSequence = "") {
+        val contentPrefix = prefix.addDumpTabulationLvl()
+        writer.apply {
+            append(prefix).println("* DetectorEngine:")
+            append(contentPrefix).append("- state=${_state.value}").println()
+        }
+        scenarioProcessor?.dump(writer, contentPrefix)
     }
 }
 

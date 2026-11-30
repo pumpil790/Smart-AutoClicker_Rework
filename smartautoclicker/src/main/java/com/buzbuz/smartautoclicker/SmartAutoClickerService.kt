@@ -22,6 +22,7 @@ import android.content.Intent
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+import androidx.core.content.ContextCompat
 
 import com.buzbuz.smartautoclicker.core.base.Dumpable
 import com.buzbuz.smartautoclicker.core.base.data.AppComponentsProvider
@@ -38,12 +39,14 @@ import com.buzbuz.smartautoclicker.core.common.quality.domain.QualityRepository
 import com.buzbuz.smartautoclicker.core.common.navigation.getReviewNavigator
 import com.buzbuz.smartautoclicker.core.common.review.ReviewRepository
 import com.buzbuz.smartautoclicker.core.display.config.DisplayConfigManager
+import com.buzbuz.smartautoclicker.core.domain.IRepository
 import com.buzbuz.smartautoclicker.core.domain.model.scenario.Scenario
 import com.buzbuz.smartautoclicker.core.dumb.domain.model.DumbScenario
 import com.buzbuz.smartautoclicker.core.dumb.engine.DumbEngine
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingRepository
 import com.buzbuz.smartautoclicker.core.settings.domain.SettingsRepository
 import com.buzbuz.smartautoclicker.core.smart.debugging.domain.DebuggingRepository
+import com.buzbuz.smartautoclicker.feature.backup.domain.BackupRepository
 import com.buzbuz.smartautoclicker.feature.qstile.domain.QSTileActionHandler
 import com.buzbuz.smartautoclicker.feature.qstile.domain.QSTileRepository
 import com.buzbuz.smartautoclicker.localservice.LocalService
@@ -86,6 +89,10 @@ class SmartAutoClickerService : AccessibilityService() {
     @Inject lateinit var actionExecutor: AndroidActionExecutor
     @Inject lateinit var debuggingRepository: DebuggingRepository
     @Inject lateinit var activityLifecycleTracker: ActivityLifecycleTracker
+    @Inject lateinit var backupRepository: BackupRepository
+    @Inject lateinit var smartRepository: IRepository
+
+    private var debugAdbCommandReceiver: DebugAdbCommandReceiver? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -121,9 +128,34 @@ class SmartAutoClickerService : AccessibilityService() {
                 onStop = ::onLocalServiceStopped,
             )
         )
+
+        if (BuildConfig.DEBUG) {
+            debugAdbCommandReceiver = DebugAdbCommandReceiver(
+                context = this,
+                localServiceConnection = localServiceConnection,
+                displayConfigManager = displayConfigManager,
+                smartProcessingRepository = smartProcessingRepository,
+                debuggingRepository = debuggingRepository,
+                backupRepository = backupRepository,
+                smartRepository = smartRepository,
+            ).also { receiver ->
+                ContextCompat.registerReceiver(
+                    this,
+                    receiver,
+                    DebugAdbCommandReceiver.createIntentFilter(),
+                    ContextCompat.RECEIVER_EXPORTED,
+                )
+            }
+        }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        debugAdbCommandReceiver?.let { receiver ->
+            runCatching { unregisterReceiver(receiver) }
+            receiver.release()
+        }
+        debugAdbCommandReceiver = null
+
         localServiceConnection.getLocalService()?.apply {
             stopScenario()
             release()

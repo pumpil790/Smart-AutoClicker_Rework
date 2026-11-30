@@ -19,6 +19,7 @@
 #include <opencv2/imgproc/imgproc_c.h>
 
 #include "template_matcher.hpp"
+#include "template_color_utils.hpp"
 #include "../../../logs/log.h"
 #include "../../../utils/roi.h"
 
@@ -129,11 +130,16 @@ void TemplateMatcher::parseMatchingResult(
         if (!isRoiBiggerOrEquals(screenImage.getRoi(), currentMatchingResult.getResultArea())) continue;
 
         // Check if the colors are matching in the candidate area.
+        // If structural correlation is near-perfect (>= 97%), tolerate uniform dimming/brightening
+        // (half weight on V channel) while keeping H and S checks strict to distinguish button colors.
         cv::Mat hsvCrop = screenImage.cropHsv(currentMatchingResult.getResultArea());
-        double colorDiff = getColorDiff(hsvCrop, condition.getHsvMean());
+        double effectiveColorDiff =
+                (currentMatchingResult.getResultConfidence() >= TemplateColorUtils::DIM_TOLERANT_MIN_CONFIDENCE)
+                        ? getColorDiffDimTolerant(hsvCrop, condition.getHsvMean())
+                        : getColorDiff(hsvCrop, condition.getHsvMean());
 
         // If the colors are OK, the result is valid
-        if (colorDiff <= threshold) currentMatchingResult.markResultAsDetected();
+        if (effectiveColorDiff <= threshold) currentMatchingResult.markResultAsDetected();
     }
 }
 
@@ -143,15 +149,16 @@ bool TemplateMatcher::isConfidenceValid(double confidence, int threshold) {
 
 double TemplateMatcher::getColorDiff(const cv::Mat& hsvImage, const cv::Scalar& conditionHsvMean) {
     cv::Scalar imageHsvMean = cv::mean(hsvImage);
+    return TemplateColorUtils::computeColorDiff(
+            imageHsvMean.val[0], imageHsvMean.val[1], imageHsvMean.val[2],
+            conditionHsvMean.val[0], conditionHsvMean.val[1], conditionHsvMean.val[2],
+            1.0);
+}
 
-    // Compute shortest arc distance (H channel is circular [0, 180] in OpenCV)
-    double hDiff = std::abs(imageHsvMean.val[0] - conditionHsvMean.val[0]);
-    if (hDiff > 90.0) hDiff = 180.0 - hDiff;
-
-    // S and V channels are linear [0, 255]
-    double sDiff = std::abs(imageHsvMean.val[1] - conditionHsvMean.val[1]);
-    double vDiff = std::abs(imageHsvMean.val[2] - conditionHsvMean.val[2]);
-
-    // Normalize each channel to [0, 100] then average
-    return ((hDiff / 90.0) + (sDiff / 255.0) + (vDiff / 255.0)) * (100.0 / 3.0);
+double TemplateMatcher::getColorDiffDimTolerant(const cv::Mat& hsvImage, const cv::Scalar& conditionHsvMean) {
+    cv::Scalar imageHsvMean = cv::mean(hsvImage);
+    return TemplateColorUtils::computeColorDiff(
+            imageHsvMean.val[0], imageHsvMean.val[1], imageHsvMean.val[2],
+            conditionHsvMean.val[0], conditionHsvMean.val[1], conditionHsvMean.val[2],
+            TemplateColorUtils::DIM_TOLERANT_V_WEIGHT);
 }

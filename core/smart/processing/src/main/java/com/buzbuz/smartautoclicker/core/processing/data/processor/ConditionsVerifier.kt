@@ -18,6 +18,8 @@ package com.buzbuz.smartautoclicker.core.processing.data.processor
 
 import android.graphics.Bitmap
 import android.graphics.Point
+import android.util.Log
+import java.util.Locale
 
 import com.buzbuz.smartautoclicker.code.smart.detectionmodels.text.domain.OCRAlphabet
 import com.buzbuz.smartautoclicker.core.detection.ImageDetector
@@ -273,6 +275,13 @@ internal class ConditionsVerifier(
             size = scalingManager.scaleUpDetectionResult(detectionResult.size),
         )
 
+        if (result.isFulfilled) {
+            Log.i(
+                RUNNER_LOG_TAG,
+                "OCR_MATCH type=TEXT target=\"${condition.text}\" score=${"%.1f".format(Locale.US, detectionResult.confidenceRate)} pos=${result.position}",
+            )
+        }
+
         progressListener?.onScreenConditionProcessingCompleted(result)
         return result
     }
@@ -328,6 +337,13 @@ internal class ConditionsVerifier(
             confidenceRate = scorePercent,
             size = scalingManager.scaleUpDetectionResult(Point(box.width(), box.height())),
         )
+
+        if (result.isFulfilled) {
+            Log.i(
+                RUNNER_LOG_TAG,
+                "OCR_MATCH type=TEXT_LIST mode=${condition.compareMode} target=\"${condition.targetName}\" text=\"${readResult.text}\" score=${"%.1f".format(Locale.US, scorePercent)} pos=${result.position}",
+            )
+        }
 
         progressListener?.onScreenConditionProcessingCompleted(result)
         return result

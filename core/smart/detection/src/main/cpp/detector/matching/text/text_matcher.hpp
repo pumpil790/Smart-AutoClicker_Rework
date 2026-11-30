@@ -25,6 +25,7 @@
 #include <string>
 #include <vector>
 
+#include "ocr_frame_cache.hpp"
 #include "text_matching_result.hpp"
 #include "detection/text_detector.hpp"
 #include "recognition/text_recognizer.hpp"
@@ -77,6 +78,9 @@ namespace smartautoclicker {
         /** Identifier of the first loaded recognition model, used for generic matching (like numbers). */
         std::string defaultRecognitionModelId;
 
+        /** Per-frame cache of OCR blocks keyed by (modelId, detectionArea, enhanced). */
+        OcrFrameCache<TextRecognizerResult> frameOcrCache;
+
         /**
          * Checks if the provided text represents a numeric value.
          * @param text The text to check.
@@ -120,6 +124,16 @@ namespace smartautoclicker {
                 const std::string& recognitionModelId);
 
         /**
+         * Returns cached OCR blocks for (recognitionModelId, detectionArea, enhanced) on the current frame,
+         * running NCNN detection + recognition only on cache miss.
+         */
+        const std::vector<TextRecognizerResult>& getOrRecognizeBlocks(
+                const ScreenImage& screenImage,
+                const std::string& recognitionModelId,
+                const cv::Rect& detectionArea,
+                bool enhanced);
+
+        /**
          * Sorts detected blocks into natural reading order (top-to-bottom lines, left-to-right within a line)
          * and joins their text with single spaces.
          */
@@ -135,7 +149,7 @@ namespace smartautoclicker {
                 float minSimilarity,
                 bool foldCyrillicHomoglyphs,
                 const cv::Rect& detectionArea,
-                int threshold);
+                int requiredScorePercent);
 
         /**
          * Evaluates recognition results for numeric values.
@@ -180,6 +194,11 @@ namespace smartautoclicker {
     public:
         /** Resets the matcher state for a new search. */
         void clearResults();
+
+        /** Clears the per-frame OCR block cache. Must be called when a new screen image is loaded. */
+        void clearFrameCache() {
+            frameOcrCache.clear();
+        }
 
         /**
          * Initializes the underlying detector and recognizer.

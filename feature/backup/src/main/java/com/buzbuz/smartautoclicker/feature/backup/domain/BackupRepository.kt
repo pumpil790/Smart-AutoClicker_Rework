@@ -29,6 +29,7 @@ import com.buzbuz.smartautoclicker.feature.backup.data.BackupProgress
 import dagger.hilt.android.qualifiers.ApplicationContext
 
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -93,10 +94,18 @@ class BackupRepository @Inject constructor(
      *
      * @param zipFileUri the uri of the file to read the backup from. Must be retrieved using the DocumentProvider.
      * @param screenSize the size of this device screen.
+     * @param replaceSameName if true, deletes pre-existing scenarios having the same name after a successful import.
+     * @param onSmartScenarioImported optional callback invoked for each imported smart scenario with
+     *        `(newScenarioId, replacedScenarioIds)`.
      *
      * @return a flow on the backup import progress.
      */
-    fun restoreScenarioBackup(zipFileUri: Uri, screenSize: Point) = channelFlow {
+    fun restoreScenarioBackup(
+        zipFileUri: Uri,
+        screenSize: Point,
+        replaceSameName: Boolean = false,
+        onSmartScenarioImported: ((newId: Long, replacedIds: List<Long>) -> Unit)? = null,
+    ) = channelFlow {
         launch {
             backupEngine.loadBackup(
                 zipFileUri,
@@ -108,21 +117,41 @@ class BackupRepository @Inject constructor(
                     onCompleted = { dumbs, smarts, failureCount, compatWarning ->
                         var totalFailures = failureCount
 
+                        val existingDumbs = if (replaceSameName) dumbRepository.dumbScenarios.first() else emptyList()
                         val dumbsSnapshot = dumbs.toList()
                         val dumbsSuccess = dumbsSnapshot.toMutableList()
                         dumbsSnapshot.forEach { completeScenario ->
-                            if (dumbRepository.addDumbScenarioCopy(completeScenario) == null) {
+                            val newId = dumbRepository.addDumbScenarioCopy(completeScenario)
+                            if (newId == null) {
                                 dumbsSuccess.remove(completeScenario)
                                 totalFailures++
+                            } else if (replaceSameName) {
+                                existingDumbs
+                                    .filter { it.name == completeScenario.scenario.name && it.id.databaseId != newId }
+                                    .forEach { dumbRepository.deleteDumbScenario(it) }
                             }
                         }
 
+                        val existingSmarts = if (replaceSameName) smartRepository.scenarios.first() else emptyList()
                         val smartsSnapshot = smarts.toList()
                         val smartsSuccess = smartsSnapshot.toMutableList()
                         smartsSnapshot.forEach { completeScenario ->
-                            if (smartRepository.addScenarioCopy(completeScenario) == null) {
+                            val newId = smartRepository.addScenarioCopy(completeScenario)
+                            if (newId == null) {
                                 smartsSuccess.remove(completeScenario)
                                 totalFailures++
+                            } else {
+                                val replacedIds = if (replaceSameName) {
+                                    existingSmarts
+                                        .filter { it.name == completeScenario.scenario.name && it.id.databaseId != newId }
+                                        .map { old ->
+                                            smartRepository.deleteScenario(old.id)
+                                            old.id.databaseId
+                                        }
+                                } else {
+                                    emptyList()
+                                }
+                                onSmartScenarioImported?.invoke(newId, replacedIds)
                             }
                         }
 

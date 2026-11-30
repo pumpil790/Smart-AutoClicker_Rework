@@ -64,6 +64,7 @@ namespace {
 } // namespace
 
 bool TextMatcher::init(const std::string& detectionModelPath, const std::map<std::string, std::string>& recognitionModels) {
+    clearFrameCache();
     if (!recognitionModels.empty()) {
         defaultRecognitionModelId = recognitionModels.begin()->first;
     }
@@ -76,6 +77,40 @@ bool TextMatcher::isInitialized() const {
 
 void TextMatcher::clearResults() {
     currentMatchingResult.reset();
+}
+
+const std::vector<TextRecognizerResult>& TextMatcher::getOrRecognizeBlocks(
+        const ScreenImage& screenImage,
+        const std::string& recognitionModelId,
+        const cv::Rect& detectionArea,
+        bool enhanced)
+{
+    const OcrCacheKey key{
+        recognitionModelId,
+        detectionArea.x,
+        detectionArea.y,
+        detectionArea.width,
+        detectionArea.height,
+        enhanced
+    };
+
+    return frameOcrCache.getOrCompute(key, [&]() -> std::vector<TextRecognizerResult> {
+        cv::Mat rgbCrop = getRgbScreenCrop(screenImage, detectionArea);
+        if (rgbCrop.empty()) {
+            LOGE("TextMatcher", "Can't get rgb screen crop");
+            return {};
+        }
+
+        if (!enhanced) {
+            return recognizeTextOnRgb(rgbCrop, recognitionModelId);
+        }
+
+        cv::Mat enhancedRgb = preprocessColorText(rgbCrop);
+        if (enhancedRgb.empty()) {
+            return {};
+        }
+        return recognizeTextOnRgb(enhancedRgb, recognitionModelId);
+    });
 }
 
 TextMatchingResult* TextMatcher::matchText(
@@ -98,25 +133,32 @@ TextMatchingResult* TextMatcher::matchText(
     if (normalizedTarget.empty()) {
         return &currentMatchingResult;
     }
-    const float minSimilarity = getAdaptiveMinSimilarity(normalizedTarget.size());
 
-    cv::Mat rgbScreenCrop = getRgbScreenCrop(screenImage, detectionArea);
-    if (rgbScreenCrop.empty()) {
-        LOGE("TextMatcher", "Can't get rgb screen crop");
-        return &currentMatchingResult;
-    }
+    const int requiredScorePercent = TextMatchingCore::getRequiredScorePercent(threshold);
+    const float effectiveMinSimilarity = TextMatchingCore::getEffectiveMinSimilarity(
+            normalizedTarget.size(),
+            threshold);
 
-    // Pass 1: Original unmodified RGB crop (zero regression for black text on white background)
-    auto pass1Results = recognizeTextOnRgb(rgbScreenCrop, recognitionModelId);
-    evaluateTextMatches(pass1Results, normalizedTarget, minSimilarity, foldCyrillicHomoglyphs, detectionArea, threshold);
+    // Pass 1: Original unmodified RGB crop (cached per frame + ROI + model)
+    const auto& pass1Results = getOrRecognizeBlocks(screenImage, recognitionModelId, detectionArea, false);
+    evaluateTextMatches(
+            pass1Results,
+            normalizedTarget,
+            effectiveMinSimilarity,
+            foldCyrillicHomoglyphs,
+            detectionArea,
+            requiredScorePercent);
 
     // Pass 2: Fallback with background inversion + CLAHE only if Pass 1 did not match
     if (!currentMatchingResult.isDetected()) {
-        cv::Mat enhancedRgb = preprocessColorText(rgbScreenCrop);
-        if (!enhancedRgb.empty()) {
-            auto pass2Results = recognizeTextOnRgb(enhancedRgb, recognitionModelId);
-            evaluateTextMatches(pass2Results, normalizedTarget, minSimilarity, foldCyrillicHomoglyphs, detectionArea, threshold);
-        }
+        const auto& pass2Results = getOrRecognizeBlocks(screenImage, recognitionModelId, detectionArea, true);
+        evaluateTextMatches(
+                pass2Results,
+                normalizedTarget,
+                effectiveMinSimilarity,
+                foldCyrillicHomoglyphs,
+                detectionArea,
+                requiredScorePercent);
     }
 
     return &currentMatchingResult;
@@ -141,23 +183,14 @@ TextMatchingResult* TextMatcher::matchNumber(
         return &currentMatchingResult;
     }
 
-    cv::Mat rgbScreenCrop = getRgbScreenCrop(screenImage, detectionArea);
-    if (rgbScreenCrop.empty()) {
-        LOGE("TextMatcher", "Can't get rgb screen crop");
-        return &currentMatchingResult;
-    }
-
-    // Pass 1: Original
-    auto pass1Results = recognizeTextOnRgb(rgbScreenCrop, defaultRecognitionModelId);
+    // Pass 1: Original (cached per frame + ROI + model)
+    const auto& pass1Results = getOrRecognizeBlocks(screenImage, defaultRecognitionModelId, detectionArea, false);
     evaluateNumberMatches(pass1Results, detectionArea, threshold, numberFormat);
 
     // Pass 2: Fallback only if no number detected in Pass 1
     if (!currentMatchingResult.isDetected()) {
-        cv::Mat enhancedRgb = preprocessColorText(rgbScreenCrop);
-        if (!enhancedRgb.empty()) {
-            auto pass2Results = recognizeTextOnRgb(enhancedRgb, defaultRecognitionModelId);
-            evaluateNumberMatches(pass2Results, detectionArea, threshold, numberFormat);
-        }
+        const auto& pass2Results = getOrRecognizeBlocks(screenImage, defaultRecognitionModelId, detectionArea, true);
+        evaluateNumberMatches(pass2Results, detectionArea, threshold, numberFormat);
     }
 
     return &currentMatchingResult;
@@ -176,26 +209,17 @@ TextReadResult TextMatcher::readText(
         return emptyResult;
     }
 
-    cv::Mat rgbScreenCrop = getRgbScreenCrop(screenImage, detectionArea);
-    if (rgbScreenCrop.empty()) {
-        LOGE("TextMatcher", "Can't get rgb screen crop");
-        return emptyResult;
-    }
-
-    // Pass 1: Original RGB crop
-    auto pass1Blocks = recognizeTextOnRgb(rgbScreenCrop, recognitionModelId);
+    // Pass 1: Original RGB crop (cached per frame + ROI + model)
+    const auto& pass1Blocks = getOrRecognizeBlocks(screenImage, recognitionModelId, detectionArea, false);
     TextReadResult bestResult = joinRecognitionResults(pass1Blocks);
 
     // Pass 2: Fallback only if Pass 1 produced no text or low confidence
     if (bestResult.text.empty() || bestResult.confidence < READ_TEXT_FALLBACK_CONFIDENCE) {
-        cv::Mat enhancedRgb = preprocessColorText(rgbScreenCrop);
-        if (!enhancedRgb.empty()) {
-            auto pass2Blocks = recognizeTextOnRgb(enhancedRgb, recognitionModelId);
-            TextReadResult pass2Result = joinRecognitionResults(pass2Blocks);
-            if (!pass2Result.text.empty() &&
-                (bestResult.text.empty() || pass2Result.confidence > bestResult.confidence)) {
-                bestResult = std::move(pass2Result);
-            }
+        const auto& pass2Blocks = getOrRecognizeBlocks(screenImage, recognitionModelId, detectionArea, true);
+        TextReadResult pass2Result = joinRecognitionResults(pass2Blocks);
+        if (!pass2Result.text.empty() &&
+            (bestResult.text.empty() || pass2Result.confidence > bestResult.confidence)) {
+            bestResult = std::move(pass2Result);
         }
     }
 
@@ -410,17 +434,18 @@ void TextMatcher::evaluateTextMatches(
         float minSimilarity,
         bool foldCyrillicHomoglyphs,
         const cv::Rect& detectionArea,
-        int threshold)
+        int requiredScorePercent)
 {
     for (const auto& recognizerResult : recognizerResults) {
         auto normalizedRecognized = decodeAndNormalizeUtf8(recognizerResult.text, true, foldCyrillicHomoglyphs);
         float score = bestSubstringSimilarity(normalizedRecognized, normalizedTarget, minSimilarity) * 100.f;
-        LOGD("TextMatcher", "Score=%f; recognized=%s", score, recognizerResult.text.c_str());
+        LOGD("TextMatcher", "Score=%f (required=%d); recognized=%s",
+             score, requiredScorePercent, recognizerResult.text.c_str());
 
         if (score < currentMatchingResult.getResultConfidence()) continue;
 
         currentMatchingResult.updateResults(detectionArea, recognizerResult.boundingBox, score);
-        if (static_cast<int>(score) >= threshold) {
+        if (static_cast<int>(std::round(score)) >= requiredScorePercent) {
             currentMatchingResult.markResultAsDetected();
             return;
         }
@@ -432,11 +457,12 @@ void TextMatcher::evaluateTextMatches(
         if (!joined.text.empty()) {
             auto normalizedJoined = decodeAndNormalizeUtf8(joined.text, true, foldCyrillicHomoglyphs);
             float score = bestSubstringSimilarity(normalizedJoined, normalizedTarget, minSimilarity) * 100.f;
-            LOGD("TextMatcher", "Joined Score=%f; joined=%s", score, joined.text.c_str());
+            LOGD("TextMatcher", "Joined Score=%f (required=%d); joined=%s",
+                 score, requiredScorePercent, joined.text.c_str());
 
             if (score >= currentMatchingResult.getResultConfidence()) {
                 currentMatchingResult.updateResults(detectionArea, joined.boundingBox, score);
-                if (static_cast<int>(score) >= threshold) {
+                if (static_cast<int>(std::round(score)) >= requiredScorePercent) {
                     currentMatchingResult.markResultAsDetected();
                 }
             }

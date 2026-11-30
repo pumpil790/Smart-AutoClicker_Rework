@@ -18,11 +18,13 @@ package com.buzbuz.smartautoclicker.core.processing.data.processor.state
 
 import com.buzbuz.smartautoclicker.core.domain.model.counter.Counter
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingListener
+import java.util.concurrent.ConcurrentHashMap
 
 
 interface ICountersState {
     fun getCounterValue(counterName: String): Double?
     fun setCounterValue(counterName: String, value: Double)
+    fun getAllCountersSnapshot(): Map<String, Double>
 }
 
 internal class CountersState(
@@ -30,7 +32,7 @@ internal class CountersState(
     private val listener: SmartProcessingListener?,
 ) : ICountersState {
 
-    private val counterMap: MutableMap<String, Double> = mutableMapOf<String, Double>().apply {
+    private val counterMap: MutableMap<String, Double> = ConcurrentHashMap<String, Double>().apply {
         counters.forEach { counter ->
             put(counter.counterName, counter.defaultValue)
         }
@@ -46,4 +48,7 @@ internal class CountersState(
         val previous = counterMap.put(counterName, value) ?: return
         listener?.onCounterValueChanged(counterName, previous, value)
     }
+
+    override fun getAllCountersSnapshot(): Map<String, Double> =
+        counterMap.toSortedMap()
 }

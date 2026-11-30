@@ -27,6 +27,11 @@ jobs:
             core/smart/detection/src/test/cpp/text_ocr_v3_tests.cpp \
             -o /tmp/text_ocr_v3_tests
           /tmp/text_ocr_v3_tests
+          g++ -std=c++17 -Wall -Wextra -Werror \
+            core/smart/detection/src/main/cpp/detector/matching/text/text_matching_core.cpp \
+            core/smart/detection/src/test/cpp/text_and_template_v4_tests.cpp \
+            -o /tmp/text_and_template_v4_tests
+          /tmp/text_and_template_v4_tests
       - name: Local unit tests with Gradle
         run: ./gradlew testFDroidDebugUnitTest
         env:

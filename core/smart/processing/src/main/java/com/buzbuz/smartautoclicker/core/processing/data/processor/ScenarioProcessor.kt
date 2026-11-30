@@ -37,6 +37,7 @@ import com.buzbuz.smartautoclicker.core.processing.domain.HoldReleaseReason
 import com.buzbuz.smartautoclicker.core.processing.domain.SmartProcessingListener
 
 import kotlinx.coroutines.yield
+import java.io.PrintWriter
 
 /**
  * Process a screen image and tries to detect the list of [ScreenEvent] on it.
@@ -109,6 +110,10 @@ internal class ScenarioProcessor(
     suspend fun onScenarioEnd() {
         releaseHeldEvent(HoldReleaseReason.ScenarioStopped)
         processingState.onProcessingStopped()
+    }
+
+    fun dump(writer: PrintWriter, prefix: CharSequence = "") {
+        processingState.dump(writer, prefix)
     }
 
     /**
@@ -254,6 +259,11 @@ internal class ScenarioProcessor(
      * duration is released as soon as it has elapsed, even in the middle of the actions.
      */
     private suspend fun executeEventActions(event: Event, results: ConditionsResults) {
+        Log.i(
+            RUNNER_LOG_TAG,
+            "EVENT_FIRED id=${event.id.databaseId} prio=${(event as? ScreenEvent)?.priority ?: -1} name=\"${event.name}\"",
+        )
+
         // The user may have touched the screen while this frame was detected
         actionExecutor.getHeldEvent()?.let { heldEvent ->
             if (!actionExecutor.checkHeldFinger()) onHeldEventInterrupted(heldEvent)
@@ -389,5 +399,7 @@ internal class ScenarioProcessor(
 /** Minimum cooldown of an event whose held finger has been lifted by the user. */
 @VisibleForTesting
 internal const val INTERRUPTED_HOLD_COOLDOWN_MS = 1_000L
+
+internal const val RUNNER_LOG_TAG = "KlickerRunner"
 
 private const val TAG = "ScenarioProcessor"

@@ -59,6 +59,7 @@ internal class OCRModelLocalDataSource @Inject constructor(
     init {
         coroutineScopeIo.launch {
             ensureDefaultModelsExtracted(context)
+            refresh.emit(Unit)
         }
     }
 
@@ -101,6 +102,23 @@ internal class OCRModelLocalDataSource @Inject constructor(
                 targetDir = getRecognitionModelDir(OCRAlphabet.LATIN),
             )
         }
+
+        // In fDroid/rework builds, the upgraded PP-OCRv5 Cyrillic model is bundled directly in APK assets.
+        // Extract on first run and automatically upgrade any older cached PP-OCRv3 Cyrillic weights in filesDir.
+        val cyrillicAssetDir = OCRAlphabet.CYRILLIC.recognitionModelAssetDir()
+        val hasBundledCyrillic = runCatching { !context.assets.list(cyrillicAssetDir).isNullOrEmpty() }.getOrDefault(false)
+        if (hasBundledCyrillic) {
+            val cyrillicDir = getRecognitionModelDir(OCRAlphabet.CYRILLIC)
+            val versionFile = File(cyrillicDir, BUNDLED_MODEL_VERSION_FILE)
+            val installedVersion = runCatching { versionFile.takeIf { it.exists() }?.readText()?.trim() }.getOrNull()
+            if (!isRecognitionModelAvailable(OCRAlphabet.CYRILLIC) || installedVersion != BUNDLED_CYRILLIC_MODEL_VERSION) {
+                Log.i(TAG, "Installing/upgrading bundled PP-OCRv5 Cyrillic model (prevVersion=$installedVersion)")
+                cyrillicDir.deleteRecursively()
+                if (context.extractAssetModel(assetDir = cyrillicAssetDir, targetDir = cyrillicDir)) {
+                    runCatching { versionFile.writeText(BUNDLED_CYRILLIC_MODEL_VERSION) }
+                }
+            }
+        }
     }
 
     private fun listRecognitionModels(): Map<OCRAlphabet, String> {
@@ -121,11 +139,12 @@ internal class OCRModelLocalDataSource @Inject constructor(
     }
 }
 
-private fun Context.extractAssetModel(assetDir: String, targetDir: File) {
+private fun Context.extractAssetModel(assetDir: String, targetDir: File): Boolean {
     Log.d(TAG, "Extracting OCR model from asset dir $assetDir to $targetDir")
     targetDir.mkdirs()
-    try {
-        assets.list(assetDir)?.forEach { filename ->
+    return try {
+        val files = assets.list(assetDir) ?: return false
+        files.forEach { filename ->
             assets.open("$assetDir/$filename").use { input ->
                 Log.d(TAG, "Extracting $assetDir/$filename")
                 File(targetDir, filename).outputStream().use { output ->
@@ -133,10 +152,14 @@ private fun Context.extractAssetModel(assetDir: String, targetDir: File) {
                 }
             }
         }
+        files.isNotEmpty()
     } catch (e: Exception) {
         Log.e(TAG, "Failed to extract asset model $assetDir", e)
         targetDir.deleteRecursively()
+        false
     }
 }
 
+private const val BUNDLED_MODEL_VERSION_FILE = "model_version.txt"
+private const val BUNDLED_CYRILLIC_MODEL_VERSION = "eslav_PP-OCRv5_mobile_rec_v1"
 private const val TAG = "OCRModelsLocalDataSource"

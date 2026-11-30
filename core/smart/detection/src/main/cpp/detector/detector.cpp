@@ -32,6 +32,7 @@ bool Detector::loadModels(const std::string& detectionModelPath, const std::map<
 }
 
 void Detector::setScreenImage(std::unique_ptr<cv::Mat> screenColorMat, const char* metricsTag) {
+    textMatcher->clearFrameCache();
     screenImage->processNewData(std::move(screenColorMat), metricsTag);
 }
 

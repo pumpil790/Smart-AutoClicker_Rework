@@ -172,8 +172,10 @@ ncnn::Mat TextRecognizer::preprocess(const cv::Mat& crop, bool isRtlAlphabet) {
             0, 0,
             cv::INTER_LINEAR);
 
-    // Always clear and use the full 320px buffer — SVTR requires fixed width
-    paddedBuffer.setTo(cv::Scalar(0, 0, 0));
+    // Always clear and use the full 320px buffer — SVTR requires fixed width.
+    // Pad with 128 (~0.0 after (x - 127.5) / 127.5) to match PaddleOCR RecResizeImg zero-padding
+    // and avoid trailing artifact tokens on PP-OCRv5 models.
+    paddedBuffer.setTo(cv::Scalar(128, 128, 128));
     int xOffset = isRtlAlphabet ? (maxWidth - resizedWidth) : 0;
     resizedBuffer.copyTo(paddedBuffer(cv::Rect(xOffset, 0, resizedWidth, targetHeight)));
 

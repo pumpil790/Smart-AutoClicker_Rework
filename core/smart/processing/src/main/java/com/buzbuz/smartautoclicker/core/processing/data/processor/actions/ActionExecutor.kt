@@ -18,6 +18,7 @@ package com.buzbuz.smartautoclicker.core.processing.data.processor.actions
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent as AndroidIntent
+import android.util.Log
 
 import com.buzbuz.smartautoclicker.code.smart.detectionmodels.text.domain.OCRAlphabet
 import com.buzbuz.smartautoclicker.core.common.actions.AndroidActionExecutor
@@ -44,6 +45,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.intent.putDomainExtr
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
 import com.buzbuz.smartautoclicker.core.processing.data.processor.ConditionsResults
 import com.buzbuz.smartautoclicker.core.processing.data.processor.FrameTextReadCache
+import com.buzbuz.smartautoclicker.core.processing.data.processor.RUNNER_LOG_TAG
 import com.buzbuz.smartautoclicker.core.processing.data.processor.state.ProcessingState
 import com.buzbuz.smartautoclicker.core.processing.data.scaling.ScalingManager
 
@@ -114,7 +116,7 @@ internal class ActionExecutor(
                 is Gesture -> executeGesture(event, action, results)
                 is Pause -> executePause(action, onHoldDurationElapsed)
                 is Intent -> executeIntent(action)
-                is ToggleEvent -> executeToggleEvent(action)
+                is ToggleEvent -> executeToggleEvent(event, action)
                 is ChangeCounter -> executeChangeCounter(action, results)
                 is Notification -> executeNotification(event, action)
                 is SystemAction -> executeSystemAction(action)
@@ -175,6 +177,11 @@ internal class ActionExecutor(
 
     private suspend fun executeClick(event: Event, click: Click, results: ConditionsResults?) {
         val resolvedClickFinger = fingerResolver.resolve(click, event, results) ?: return
+        val clickPos = resolvedClickFinger.segments.firstOrNull()?.from
+        Log.i(
+            RUNNER_LOG_TAG,
+            "CLICK event=\"${event.name}\" action=\"${click.name}\" x=${clickPos?.x ?: -1} y=${clickPos?.y ?: -1}",
+        )
         dispatchResolvedFingers(listOf(resolvedClickFinger), click.name, GestureHold(event, Hold.None))
     }
 
@@ -274,7 +281,14 @@ internal class ActionExecutor(
      * Execute the provided toggle event.
      * @param toggleEvent the toggleEvent to be executed.
      */
-    private fun executeToggleEvent(toggleEvent: ToggleEvent) {
+    private fun executeToggleEvent(event: Event, toggleEvent: ToggleEvent) {
+        val changesSummary = if (toggleEvent.toggleAll) {
+            "ALL:${toggleEvent.toggleAllType}"
+        } else {
+            toggleEvent.eventToggles.joinToString(",") { "${it.targetEventId?.databaseId}:${it.toggleType}" }
+        }
+        Log.i(RUNNER_LOG_TAG, "TOGGLE event=\"${event.name}\" changes=$changesSummary")
+
         if (toggleEvent.toggleAll) {
             when (toggleEvent.toggleAllType) {
                 ToggleEvent.ToggleType.ENABLE -> processingState.enableAll()
@@ -384,6 +398,8 @@ internal class ActionExecutor(
         )
         val capturedText = readResult.text.trim()
         if (capturedText.isEmpty()) return
+
+        Log.i(RUNNER_LOG_TAG, "CAPTURE target=${action.targetType}:${action.targetName} text=\"$capturedText\"")
 
         when (action.targetType) {
             CaptureText.TargetType.STRING_VAR ->

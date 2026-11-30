@@ -196,6 +196,23 @@ float TextMatchingCore::getAdaptiveMinSimilarity(size_t targetCodepoints) {
            : DEFAULT_MIN_SIMILARITY;
 }
 
+int TextMatchingCore::getRequiredScorePercent(int threshold) {
+    return std::clamp(100 - threshold, 1, 100);
+}
+
+float TextMatchingCore::getEffectiveMinSimilarity(size_t targetCodepoints, int threshold) {
+    const int requiredScorePercent = getRequiredScorePercent(threshold);
+    const float adaptiveMinSim = getAdaptiveMinSimilarity(targetCodepoints);
+    return std::max(
+            adaptiveMinSim,
+            static_cast<float>(requiredScorePercent) / 100.0f);
+}
+
+bool TextMatchingCore::isTextScoreDetected(float scorePercent, int threshold) {
+    const int requiredScorePercent = getRequiredScorePercent(threshold);
+    return static_cast<int>(std::round(scorePercent)) >= requiredScorePercent;
+}
+
 float TextMatchingCore::similarity(
         const std::vector<uint32_t>& recognized,
         const std::vector<uint32_t>& target,

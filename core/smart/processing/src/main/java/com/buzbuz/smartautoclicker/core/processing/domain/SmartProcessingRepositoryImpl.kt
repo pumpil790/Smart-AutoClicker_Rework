@@ -255,6 +255,8 @@ internal class SmartProcessingRepositoryImpl @Inject constructor(
                 .append("canStartDetection=${canStartDetection.dumpWithTimeout() ?: false}; ")
                 .append("detectionState=${detectionState.dumpWithTimeout() ?: DetectionState.INACTIVE}; ")
                 .println()
+
+            detectorEngine.dump(writer, contentPrefix)
         }
     }
 }

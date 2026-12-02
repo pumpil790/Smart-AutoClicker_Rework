@@ -109,7 +109,17 @@ class DeserializerTests {
             scenario = ScenarioEntity(1, "Wardrobe", 1200, 0.0, false),
             events = listOf(
                 CompleteEventEntity(
-                    event = EventEntity(1, 1, "Check Wardrobe", 1, 0, true, EventType.IMAGE_EVENT),
+                    event = EventEntity(
+                        id = 1,
+                        scenarioId = 1,
+                        name = "Check Wardrobe",
+                        conditionOperator = 1,
+                        priority = 0,
+                        enabledOnStart = true,
+                        type = EventType.IMAGE_EVENT,
+                        keepDetecting = false,
+                        detectionCooldownMs = 0L,
+                    ),
                     conditions = listOf(
                         ConditionEntity(
                             id = 10,

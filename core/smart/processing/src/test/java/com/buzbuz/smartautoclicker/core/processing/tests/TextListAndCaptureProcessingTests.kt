@@ -54,8 +54,13 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.RelaxedMockK
 import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -89,10 +94,12 @@ class TextListAndCaptureProcessingTests {
     @Before
     fun setUp() {
         MockKAnnotations.init(this)
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         context = ApplicationProvider.getApplicationContext()
         wordlistRepository = WordlistRepository(context)
         wordlistRepository.deleteWordlist("wardrobe")
 
+        every { mockAndroidExecutor.getHeldPointer() } returns null
         every { mockDisplayConfigManager.displayConfig } returns DisplayConfig(
             sizePx = Point(1080, 2400),
             orientation = 1,
@@ -103,6 +110,11 @@ class TextListAndCaptureProcessingTests {
 
         every { mockImageDetector.detectImage(any(), any(), any(), any(), any()) } returns
             DetectionResult(isDetected = true, confidenceRate = 99.0, position = Point(50, 430), size = Point(60, 60))
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
     }
 
     @Test

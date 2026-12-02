@@ -26,6 +26,7 @@ import com.buzbuz.smartautoclicker.core.common.actions.gesture.GestureExecutor
 import com.buzbuz.smartautoclicker.core.common.actions.model.ActionNotificationRequest
 import com.buzbuz.smartautoclicker.core.common.actions.model.BuiltGesture
 import com.buzbuz.smartautoclicker.core.common.actions.model.HeldPointer
+import com.buzbuz.smartautoclicker.core.common.actions.model.InputTextResult
 import com.buzbuz.smartautoclicker.core.common.actions.notification.NotificationRequestExecutor
 import com.buzbuz.smartautoclicker.core.common.actions.text.TextExecutor
 
@@ -121,6 +122,29 @@ internal class AndroidActionExecutorImpl @Inject constructor(
         val service = accessibilityService ?: return
 
         textExecutor.writeText(service, text, validate)
+    }
+
+    override suspend fun inputText(
+        text: String,
+        clearBeforeInput: Boolean,
+        pressEnterAfter: Boolean,
+        inputFieldX: Int?,
+        inputFieldY: Int?,
+        confirmX: Int?,
+        confirmY: Int?,
+    ): InputTextResult {
+        val service = accessibilityService ?: return InputTextResult(method = "NO_SERVICE", enterStatus = "SKIPPED")
+        return textExecutor.inputText(
+            service = service,
+            text = text,
+            clearBeforeInput = clearBeforeInput,
+            pressEnterAfter = pressEnterAfter,
+            inputFieldX = inputFieldX,
+            inputFieldY = inputFieldY,
+            confirmX = confirmX,
+            confirmY = confirmY,
+            tapAt = { x, y -> gestureExecutor.dispatchTap(service, x, y) },
+        )
     }
 
     override fun startActivity(intent: Intent) {

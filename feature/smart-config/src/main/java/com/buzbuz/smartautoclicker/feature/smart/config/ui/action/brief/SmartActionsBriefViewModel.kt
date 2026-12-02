@@ -162,6 +162,7 @@ class SmartActionsBriefViewModel @Inject constructor(
                 add(ActionTypeChoice.Gesture)
                 add(ActionTypeChoice.Pause)
                 add(ActionTypeChoice.SetText)
+                add(ActionTypeChoice.InputText)
                 if (isScreenEvent) add(ActionTypeChoice.CaptureText)
                 add(ActionTypeChoice.System)
                 add(ActionTypeChoice.ChangeCounter)

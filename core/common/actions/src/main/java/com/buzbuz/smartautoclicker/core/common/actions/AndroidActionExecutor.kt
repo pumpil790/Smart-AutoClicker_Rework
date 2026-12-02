@@ -23,6 +23,7 @@ import com.buzbuz.smartautoclicker.core.base.Dumpable
 import com.buzbuz.smartautoclicker.core.common.actions.model.ActionNotificationRequest
 import com.buzbuz.smartautoclicker.core.common.actions.model.BuiltGesture
 import com.buzbuz.smartautoclicker.core.common.actions.model.HeldPointer
+import com.buzbuz.smartautoclicker.core.common.actions.model.InputTextResult
 
 interface AndroidActionExecutor: Dumpable {
 
@@ -111,6 +112,20 @@ interface AndroidActionExecutor: Dumpable {
      * cursor at the end of text.
      */
     fun writeTextOnFocusedItem(text: String, validate: Boolean)
+
+    /**
+     * Input arbitrary UTF-8 text (Cyrillic & Latin) into a focused or tapped input field,
+     * including Unity `TouchScreenKeyboard` dialogs across interactive windows, with optional confirmation.
+     */
+    suspend fun inputText(
+        text: String,
+        clearBeforeInput: Boolean,
+        pressEnterAfter: Boolean,
+        inputFieldX: Int? = null,
+        inputFieldY: Int? = null,
+        confirmX: Int? = null,
+        confirmY: Int? = null,
+    ): InputTextResult = InputTextResult(method = "NONE", enterStatus = "SKIPPED")
 
     /**
      * Launch a new activity.

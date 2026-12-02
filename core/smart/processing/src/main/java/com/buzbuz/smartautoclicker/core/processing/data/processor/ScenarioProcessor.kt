@@ -93,6 +93,7 @@ internal class ScenarioProcessor(
         currentTimeMs = currentTimeMs,
         frameTextReadCache = frameTextReadCache,
         scalingManager = scalingManager,
+        imageDetector = imageDetector,
     ),
 ) {
 

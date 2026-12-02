@@ -46,6 +46,7 @@ enum class MonitoredOverlayType {
     SYSTEM_ACTION,
     SET_TEXT,
     CAPTURE_TEXT,
+    INPUT_TEXT,
     ACTION_TYPE_SELECTION,
     SMART_ACTIONS_LEGACY,
 

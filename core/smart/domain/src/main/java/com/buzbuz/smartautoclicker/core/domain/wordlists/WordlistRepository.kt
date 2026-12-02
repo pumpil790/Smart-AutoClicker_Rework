@@ -17,6 +17,11 @@
 package com.buzbuz.smartautoclicker.core.domain.wordlists
 
 import android.content.Context
+import com.buzbuz.smartautoclicker.core.domain.model.condition.DEFAULT_COLOR_TOLERANCE_LAB
+import com.buzbuz.smartautoclicker.core.domain.model.condition.LabColor
+import com.buzbuz.smartautoclicker.core.domain.model.condition.TextMatchType
+import com.buzbuz.smartautoclicker.core.domain.model.condition.formatWordlistEntry
+import com.buzbuz.smartautoclicker.core.domain.model.condition.parseWordlistEntry
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +54,8 @@ interface IWordlistRepository {
         rawEntry: String,
         deduplicate: Boolean,
         foldCyrillicHomoglyphs: Boolean = false,
+        lab: LabColor? = null,
+        colorToleranceLab: Float = DEFAULT_COLOR_TOLERANCE_LAB,
     ): Boolean
     fun deleteWordlist(listName: String): Boolean
     fun importFromStream(listName: String, input: InputStream, merge: Boolean = false): Int
@@ -122,11 +129,16 @@ class WordlistRepository @Inject constructor(
         rawEntry: String,
         deduplicate: Boolean,
         foldCyrillicHomoglyphs: Boolean,
+        lab: LabColor?,
+        colorToleranceLab: Float,
     ): Boolean = synchronized(lock) {
         val safeName = sanitizeName(listName)
-        val cleaned = rawEntry.replace('\r', ' ').replace('\n', ' ').trim()
-        val normalizedNew = TextMatchingUtils.normalize(cleaned, foldCyrillicHomoglyphs = foldCyrillicHomoglyphs)
-        if (safeName.isEmpty() || cleaned.isEmpty() || normalizedNew.isEmpty()) return false
+        val cleanedRaw = rawEntry.replace('\r', ' ').replace('\n', ' ').trim()
+        val parsedInput = parseWordlistEntry(cleanedRaw)
+        val effectiveText = parsedInput.text
+        val effectiveLab = lab ?: parsedInput.lab
+        val normalizedNew = TextMatchingUtils.normalize(effectiveText, foldCyrillicHomoglyphs = foldCyrillicHomoglyphs)
+        if (safeName.isEmpty() || effectiveText.isEmpty() || normalizedNew.isEmpty()) return false
 
         ensureDirExistsLocked()
         val file = File(wordlistsDir, "$safeName$WORDLIST_FILE_EXTENSION")
@@ -136,15 +148,56 @@ class WordlistRepository @Inject constructor(
             emptyList()
         }
 
-        if (deduplicate && existing.any {
-                TextMatchingUtils.normalize(it, foldCyrillicHomoglyphs = foldCyrillicHomoglyphs) == normalizedNew
+        val entryToWrite = formatWordlistEntry(effectiveText, effectiveLab)
+
+        if (deduplicate) {
+            if (effectiveLab == null) {
+                if (existing.any { line ->
+                        val parsedExisting = parseWordlistEntry(line)
+                        TextMatchingUtils.normalize(
+                            parsedExisting.text,
+                            foldCyrillicHomoglyphs = foldCyrillicHomoglyphs,
+                        ) == normalizedNew
+                    }
+                ) {
+                    return false
+                }
+            } else {
+                var legacyUpgradeIndex = -1
+                for ((index, line) in existing.withIndex()) {
+                    val parsedExisting = parseWordlistEntry(line)
+                    val textSimilar = TextMatchingUtils.matchText(
+                        recognizedText = effectiveText,
+                        targetText = parsedExisting.text,
+                        matchType = TextMatchType.FUZZY_FULL,
+                        thresholdPercent = LAB_DEDUP_TEXT_THRESHOLD_PERCENT,
+                        foldCyrillicHomoglyphs = foldCyrillicHomoglyphs,
+                    ).first
+                    if (!textSimilar) continue
+
+                    val existingLab = parsedExisting.lab
+                    if (existingLab != null) {
+                        if (effectiveLab.distanceTo(existingLab) <= colorToleranceLab) {
+                            return false
+                        }
+                    } else if (legacyUpgradeIndex < 0) {
+                        legacyUpgradeIndex = index
+                    }
+                }
+
+                if (legacyUpgradeIndex >= 0) {
+                    val updated = existing.toMutableList()
+                    updated[legacyUpgradeIndex] = entryToWrite
+                    val content = updated.joinToString("\n", postfix = "\n")
+                    file.writeText(content, Charsets.UTF_8)
+                    _wordlists.value = scanWordlistsLocked()
+                    return true
+                }
             }
-        ) {
-            return false
         }
 
         val needsLeadingNewline = file.exists() && file.length() > 0L && !endsWithNewline(file)
-        file.appendText((if (needsLeadingNewline) "\n" else "") + cleaned + "\n", Charsets.UTF_8)
+        file.appendText((if (needsLeadingNewline) "\n" else "") + entryToWrite + "\n", Charsets.UTF_8)
         _wordlists.value = scanWordlistsLocked()
         true
     }
@@ -169,12 +222,12 @@ class WordlistRepository @Inject constructor(
 
         val finalLines = if (merge) {
             val existing = readEntries(safeName)
-            val seen = existing.mapTo(mutableSetOf()) { TextMatchingUtils.normalize(it) }
+            val seen = existing.mapTo(mutableSetOf()) { mergeKey(it) }
             buildList {
                 addAll(existing)
                 importedLines.forEach { line ->
-                    val norm = TextMatchingUtils.normalize(line)
-                    if (norm.isNotEmpty() && seen.add(norm)) add(line)
+                    val key = mergeKey(line)
+                    if (key.isNotEmpty() && seen.add(key)) add(line)
                 }
             }
         } else {
@@ -219,7 +272,15 @@ class WordlistRepository @Inject constructor(
             true
         }
 
+    private fun mergeKey(line: String): String {
+        val parsed = parseWordlistEntry(line)
+        val norm = TextMatchingUtils.normalize(parsed.text)
+        if (norm.isEmpty()) return ""
+        return parsed.lab?.let { "$norm|${it.format()}" } ?: norm
+    }
+
     private companion object {
         val INVALID_FILENAME_CHARS = Regex("""[/\\:*?"<>|]""")
+        const val LAB_DEDUP_TEXT_THRESHOLD_PERCENT = 90
     }
 }

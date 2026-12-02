@@ -26,6 +26,7 @@ import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.action
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.action.getPauseIconRes
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.action.getSetTextIconRes
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.action.getGestureIconRes
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.action.getInputTextIconRes
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.action.getSwipeIconRes
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.action.getSystemActionIconRes
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.uistate.action.getToggleEventIconRes
@@ -118,5 +119,12 @@ sealed class ActionTypeChoice(
         R.string.item_capture_text_title,
         R.string.item_capture_text_desc,
         getCaptureTextIconRes(),
+    )
+
+    /** Input Text Action choice (Cyrillic + Latin via Accessibility + Enter). */
+    data object InputText : ActionTypeChoice(
+        R.string.item_input_text_title,
+        R.string.item_input_text_desc,
+        getInputTextIconRes(),
     )
 }

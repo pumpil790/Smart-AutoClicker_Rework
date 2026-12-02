@@ -606,4 +606,33 @@
     <string name="toast_wordlist_exported">Список «%1$s.txt» экспортирован</string>
     <string name="toast_wordlist_io_error">Ошибка чтения/записи .txt файла</string>
 
+    <!-- v5: Lab color fingerprint, FUZZY_FULL & INPUT_TEXT ========================================================= -->
+
+    <string name="default_input_text_name">Ввод текста</string>
+    <string name="item_input_text_title">Ввести текст</string>
+    <string name="item_input_text_desc">Ввод кириллицы/латиницы через Accessibility и подтверждение Enter</string>
+    <string name="item_input_text_details_text">Ввести «%1$s»</string>
+    <string name="item_input_text_details_empty">Пустой текст</string>
+
+    <string name="dialog_title_input_text_action">Ввести текст</string>
+    <string name="field_input_text_value_label">Текст для ввода</string>
+    <string name="field_input_text_clear_title">Очищать поле перед вводом</string>
+    <string name="field_input_text_clear_desc_disabled">Дописывать к текущему содержимому поля</string>
+    <string name="field_input_text_clear_desc_enabled">Заменять текущее содержимое поля</string>
+    <string name="field_input_text_enter_title">Подтверждать ввод (Enter / OK)</string>
+    <string name="field_input_text_enter_desc_disabled">Не нажимать Enter после ввода</string>
+    <string name="field_input_text_enter_desc_enabled">Подтвердить через Enter, кнопку OK/Готово или координаты</string>
+    <string name="field_input_text_field_x_label">Поле ввода X (опционально)</string>
+    <string name="field_input_text_field_y_label">Поле ввода Y (опционально)</string>
+    <string name="field_input_text_confirm_x_label">Кнопка OK X (опционально)</string>
+    <string name="field_input_text_confirm_y_label">Кнопка OK Y (опционально)</string>
+
+    <string name="field_text_list_match_type_desc_fuzzy_full">Полнострочное нечёткое сравнение (без подстрок, с учётом слитых пробелов)</string>
+    <string name="field_color_lab_enable_title">Учитывать цвет области (Lab)</string>
+    <string name="field_color_lab_enable_desc_disabled">Сравнение только по тексту</string>
+    <string name="field_color_lab_enable_desc_enabled">Учитывать цветовой отпечаток CIE Lab выбранной области</string>
+    <string name="field_color_lab_area_title">Область пробы цвета (Lab)</string>
+    <string name="field_color_lab_area_unset">Не выбрана</string>
+    <string name="field_color_lab_tolerance_label">Допуск цвета ΔLab (по умолчанию 18)</string>
+
 </resources>

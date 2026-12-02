@@ -42,6 +42,7 @@ internal sealed class ScreenConditionScalingInfo {
     data class TextListCheck(
         override val screenCondition: ScreenCondition.TextListCheck,
         override val detectionArea: Rect,
+        val colorSampleArea: Rect? = null,
     ) : ScreenConditionScalingInfo()
 
     data class Number(

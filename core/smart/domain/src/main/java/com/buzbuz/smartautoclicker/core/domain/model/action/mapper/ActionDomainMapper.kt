@@ -19,12 +19,14 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.CaptureText
 import com.buzbuz.smartautoclicker.core.domain.model.action.ChangeCounter
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.Gesture
+import com.buzbuz.smartautoclicker.core.domain.model.action.InputText
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Notification
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
 import com.buzbuz.smartautoclicker.core.domain.model.action.SetText
 import com.buzbuz.smartautoclicker.core.domain.model.action.SystemAction
 import com.buzbuz.smartautoclicker.core.domain.model.action.ToggleEvent
+import com.buzbuz.smartautoclicker.core.domain.model.condition.DEFAULT_COLOR_TOLERANCE_LAB
 import com.buzbuz.smartautoclicker.core.domain.model.action.position.Position
 import com.buzbuz.smartautoclicker.core.domain.model.action.gesture.toDomainGestureFinger
 import com.buzbuz.smartautoclicker.core.domain.model.action.intent.toDomainIntentExtra
@@ -44,6 +46,7 @@ internal fun CompleteActionEntity.toDomain(cleanIds: Boolean = false): Action = 
     ActionType.SYSTEM -> toDomainSystem(cleanIds)
     ActionType.TEXT -> toDomainSetText(cleanIds)
     ActionType.CAPTURE_TEXT -> toDomainCaptureText(cleanIds)
+    ActionType.INPUT_TEXT -> toDomainInputText(cleanIds)
 }
 
 /**
@@ -191,6 +194,36 @@ private fun CompleteActionEntity.toDomainCaptureText(cleanIds: Boolean = false) 
     },
     targetName = action.captureTextTargetName ?: "",
     deduplicate = action.captureDeduplicate ?: true,
+    colorSampleArea = if (
+        action.colorSampleLeft != null &&
+        action.colorSampleTop != null &&
+        action.colorSampleRight != null &&
+        action.colorSampleBottom != null
+    ) {
+        Rect(
+            action.colorSampleLeft!!,
+            action.colorSampleTop!!,
+            action.colorSampleRight!!,
+            action.colorSampleBottom!!,
+        )
+    } else {
+        null
+    },
+    colorToleranceLab = action.colorToleranceLab ?: DEFAULT_COLOR_TOLERANCE_LAB,
+)
+
+private fun CompleteActionEntity.toDomainInputText(cleanIds: Boolean = false) = InputText(
+    id = Identifier(id = action.id, asTemporary = cleanIds),
+    eventId = Identifier(id = action.eventId, asTemporary = cleanIds),
+    name = action.name,
+    priority = action.priority,
+    textToInput = action.textToInput ?: "",
+    clearBeforeInput = action.clearBeforeInput ?: true,
+    pressEnterAfter = action.pressEnterAfter ?: true,
+    inputFieldX = action.inputFieldX,
+    inputFieldY = action.inputFieldY,
+    confirmX = action.confirmX,
+    confirmY = action.confirmY,
 )
 
 private fun EventToggleType.toDomain(): ToggleEvent.ToggleType =

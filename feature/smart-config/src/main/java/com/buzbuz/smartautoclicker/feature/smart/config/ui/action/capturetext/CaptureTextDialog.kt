@@ -17,6 +17,7 @@
 package com.buzbuz.smartautoclicker.feature.smart.config.ui.action.capturetext
 
 import android.text.InputFilter
+import android.text.InputType
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -148,6 +149,29 @@ class CaptureTextDialog(
                 setTitle(context.getString(R.string.generic_detection_area_title))
                 setOnClickListener { showDetectionAreaSelector() }
             }
+
+            fieldColorLabEnabled.apply {
+                setTitle(context.getString(R.string.field_color_lab_enable_title))
+                setupDescriptions(
+                    listOf(
+                        context.getString(R.string.field_color_lab_enable_desc_disabled),
+                        context.getString(R.string.field_color_lab_enable_desc_enabled),
+                    )
+                )
+                setOnClickListener { viewModel.toggleColorLabEnabled() }
+            }
+
+            fieldSelectColorArea.apply {
+                setTitle(context.getString(R.string.field_color_lab_area_title))
+                setOnClickListener { showColorSampleAreaSelector() }
+            }
+
+            fieldColorToleranceLab.apply {
+                setLabel(R.string.field_color_lab_tolerance_label)
+                textField.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                setOnTextChangedListener { viewModel.setColorToleranceLab(it.toString()) }
+            }
+            hideSoftInputOnFocusLoss(fieldColorToleranceLab.textField)
         }
 
         return viewBinding.root
@@ -212,6 +236,19 @@ class CaptureTextDialog(
             fieldAlphabet.setDescription(uiState.alphabetDesc)
             fieldSelectArea.setDescription(uiState.detectionAreaDescription)
             fieldSelectArea.setError(uiState.detectionAreaError)
+
+            fieldColorLabEnabled.setChecked(uiState.isColorLabEnabled)
+            fieldColorLabEnabled.setDescription(if (uiState.isColorLabEnabled) 1 else 0)
+            val colorVis = if (uiState.isColorLabEnabled) View.VISIBLE else View.GONE
+            dividerColorLabArea.visibility = colorVis
+            fieldSelectColorArea.root.visibility = colorVis
+            dividerColorLabTolerance.visibility = colorVis
+            fieldColorToleranceLab.root.visibility = colorVis
+            fieldSelectColorArea.setDescription(uiState.colorSampleAreaDescription)
+            fieldSelectColorArea.setError(uiState.colorSampleAreaError)
+            if (fieldColorToleranceLab.textField.text.isNullOrEmpty()) {
+                fieldColorToleranceLab.setText(uiState.colorToleranceLabText)
+            }
         }
     }
 
@@ -228,6 +265,17 @@ class CaptureTextDialog(
             newOverlay = ConditionAreaSelectorMenu(
                 onHelpClicked = { context.getTutorialNavigator().showTipDialog(context, Tip.TEXT_DETECTION_AREA) },
                 onAreaSelected = viewModel::setDetectionArea,
+            ),
+            hideCurrent = true,
+        )
+    }
+
+    private fun showColorSampleAreaSelector() {
+        overlayManager.navigateTo(
+            context = context,
+            newOverlay = ConditionAreaSelectorMenu(
+                onHelpClicked = { context.getTutorialNavigator().showTipDialog(context, Tip.TEXT_DETECTION_AREA) },
+                onAreaSelected = viewModel::setColorSampleArea,
             ),
             hideCurrent = true,
         )

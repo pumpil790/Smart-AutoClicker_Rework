@@ -106,3 +106,21 @@ TextMatchingResult* Detector::detectNumber(const cv::Rect& roi, int threshold, N
 TextReadResult Detector::readText(const char* recognitionModelId, const cv::Rect& roi) {
     return textMatcher->readText(*screenImage, std::string(recognitionModelId), roi);
 }
+
+bool Detector::computeMeanLab(const cv::Rect& roi, float outLab[3]) const {
+    if (outLab == nullptr || roi.width <= 0 || roi.height <= 0) return false;
+
+    cv::Mat rgbaCrop = screenImage->cropColor(roi);
+    if (rgbaCrop.empty()) return false;
+
+    cv::Mat bgrCrop;
+    cv::cvtColor(rgbaCrop, bgrCrop, cv::COLOR_RGBA2BGR);
+    cv::Mat labCrop;
+    cv::cvtColor(bgrCrop, labCrop, cv::COLOR_BGR2Lab);
+
+    cv::Scalar meanLab = cv::mean(labCrop);
+    outLab[0] = static_cast<float>(meanLab[0]);
+    outLab[1] = static_cast<float>(meanLab[1]);
+    outLab[2] = static_cast<float>(meanLab[2]);
+    return true;
+}

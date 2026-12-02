@@ -142,6 +142,20 @@ data class ActionEntity(
     @ColumnInfo(name = "capture_text_target_type") val captureTextTargetType: CaptureTargetType? = null,
     @ColumnInfo(name = "capture_text_target_name") val captureTextTargetName: String? = null,
     @ColumnInfo(name = "capture_deduplicate") val captureDeduplicate: Boolean? = null,
+    @ColumnInfo(name = "color_sample_left") val colorSampleLeft: Int? = null,
+    @ColumnInfo(name = "color_sample_top") val colorSampleTop: Int? = null,
+    @ColumnInfo(name = "color_sample_right") val colorSampleRight: Int? = null,
+    @ColumnInfo(name = "color_sample_bottom") val colorSampleBottom: Int? = null,
+    @ColumnInfo(name = "color_tolerance_lab") val colorToleranceLab: Float? = null,
+
+    // ActionType.INPUT_TEXT
+    @ColumnInfo(name = "text_to_input") val textToInput: String? = null,
+    @ColumnInfo(name = "clear_before_input") val clearBeforeInput: Boolean? = null,
+    @ColumnInfo(name = "press_enter_after") val pressEnterAfter: Boolean? = null,
+    @ColumnInfo(name = "input_field_x") val inputFieldX: Int? = null,
+    @ColumnInfo(name = "input_field_y") val inputFieldY: Int? = null,
+    @ColumnInfo(name = "confirm_x") val confirmX: Int? = null,
+    @ColumnInfo(name = "confirm_y") val confirmY: Int? = null,
 ) : EntityWithId
 
 /**

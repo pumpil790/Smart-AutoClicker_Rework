@@ -54,5 +54,6 @@ sealed class Action : Identifiable, Completable, Prioritizable {
             is SystemAction -> copy(id = id, eventId = eventId, name = name, priority = priority)
             is SetText -> copy(id = id, eventId = eventId, name = name, priority = priority)
             is CaptureText -> copy(id = id, eventId = eventId, name = name, priority = priority)
+            is InputText -> copy(id = id, eventId = eventId, name = name, priority = priority)
         }
 }

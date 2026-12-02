@@ -17,8 +17,13 @@
 package com.buzbuz.smartautoclicker.core.processing.data.processor.state
 
 import com.buzbuz.smartautoclicker.core.domain.model.action.CaptureText
+import com.buzbuz.smartautoclicker.core.domain.model.condition.DEFAULT_COLOR_TOLERANCE_LAB
+import com.buzbuz.smartautoclicker.core.domain.model.condition.LabColor
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TextListCompareMode
+import com.buzbuz.smartautoclicker.core.domain.model.condition.TextMatchType
+import com.buzbuz.smartautoclicker.core.domain.model.condition.formatWordlistEntry
+import com.buzbuz.smartautoclicker.core.domain.model.condition.parseWordlistEntry
 import com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent
 import com.buzbuz.smartautoclicker.core.domain.wordlists.IWordlistRepository
 import com.buzbuz.smartautoclicker.core.domain.wordlists.TextMatchingUtils
@@ -34,6 +39,8 @@ internal interface IStringVariablesState {
         value: String,
         deduplicate: Boolean,
         foldCyrillicHomoglyphs: Boolean = false,
+        lab: LabColor? = null,
+        colorToleranceLab: Float = DEFAULT_COLOR_TOLERANCE_LAB,
     ): Boolean
 }
 
@@ -105,26 +112,85 @@ internal class StringVariablesState(
         value: String,
         deduplicate: Boolean,
         foldCyrillicHomoglyphs: Boolean,
+        lab: LabColor?,
+        colorToleranceLab: Float,
     ): Boolean {
         val key = normalizeKey(listName)
-        val cleaned = value.replace('\r', ' ').replace('\n', ' ').trim()
-        val normalized = TextMatchingUtils.normalize(cleaned, foldCyrillicHomoglyphs = foldCyrillicHomoglyphs)
-        if (key.isEmpty() || cleaned.isEmpty() || normalized.isEmpty()) return false
+        val cleanedRaw = value.replace('\r', ' ').replace('\n', ' ').trim()
+        val parsedInput = parseWordlistEntry(cleanedRaw)
+        val effectiveText = parsedInput.text
+        val effectiveLab = lab ?: parsedInput.lab
+        val normalized = TextMatchingUtils.normalize(effectiveText, foldCyrillicHomoglyphs = foldCyrillicHomoglyphs)
+        if (key.isEmpty() || effectiveText.isEmpty() || normalized.isEmpty()) return false
 
         val entries = wordlistCache.getOrPut(key) {
             wordlistRepository?.readEntries(key)?.toMutableList() ?: mutableListOf()
         }
 
-        if (deduplicate && entries.any {
-                TextMatchingUtils.normalize(it, foldCyrillicHomoglyphs = foldCyrillicHomoglyphs) == normalized
+        val entryToWrite = formatWordlistEntry(effectiveText, effectiveLab)
+
+        if (deduplicate) {
+            if (effectiveLab == null) {
+                if (entries.any { line ->
+                        val parsedExisting = parseWordlistEntry(line)
+                        TextMatchingUtils.normalize(
+                            parsedExisting.text,
+                            foldCyrillicHomoglyphs = foldCyrillicHomoglyphs,
+                        ) == normalized
+                    }
+                ) {
+                    return false
+                }
+            } else {
+                var legacyUpgradeIndex = -1
+                for ((index, line) in entries.withIndex()) {
+                    val parsedExisting = parseWordlistEntry(line)
+                    val textSimilar = TextMatchingUtils.matchText(
+                        recognizedText = effectiveText,
+                        targetText = parsedExisting.text,
+                        matchType = TextMatchType.FUZZY_FULL,
+                        thresholdPercent = LAB_DEDUP_TEXT_THRESHOLD_PERCENT,
+                        foldCyrillicHomoglyphs = foldCyrillicHomoglyphs,
+                    ).first
+                    if (!textSimilar) continue
+
+                    val existingLab = parsedExisting.lab
+                    if (existingLab != null) {
+                        if (effectiveLab.distanceTo(existingLab) <= colorToleranceLab) {
+                            return false
+                        }
+                    } else if (legacyUpgradeIndex < 0) {
+                        legacyUpgradeIndex = index
+                    }
+                }
+
+                if (legacyUpgradeIndex >= 0) {
+                    val written = wordlistRepository?.appendEntry(
+                        listName = key,
+                        rawEntry = effectiveText,
+                        deduplicate = true,
+                        foldCyrillicHomoglyphs = foldCyrillicHomoglyphs,
+                        lab = effectiveLab,
+                        colorToleranceLab = colorToleranceLab,
+                    ) ?: true
+                    if (written) {
+                        entries[legacyUpgradeIndex] = entryToWrite
+                    }
+                    return written
+                }
             }
-        ) {
-            return false
         }
 
-        val written = wordlistRepository?.appendEntry(key, cleaned, deduplicate, foldCyrillicHomoglyphs) ?: true
+        val written = wordlistRepository?.appendEntry(
+            listName = key,
+            rawEntry = effectiveText,
+            deduplicate = deduplicate,
+            foldCyrillicHomoglyphs = foldCyrillicHomoglyphs,
+            lab = effectiveLab,
+            colorToleranceLab = colorToleranceLab,
+        ) ?: true
         if (written) {
-            entries.add(cleaned)
+            entries.add(entryToWrite)
         }
         return written
     }
@@ -132,4 +198,8 @@ internal class StringVariablesState(
     private fun normalizeKey(rawName: String): String =
         wordlistRepository?.sanitizeName(rawName)
             ?: rawName.trim().removeSuffix(".txt").trim()
+
+    private companion object {
+        const val LAB_DEDUP_TEXT_THRESHOLD_PERCENT = 90
+    }
 }

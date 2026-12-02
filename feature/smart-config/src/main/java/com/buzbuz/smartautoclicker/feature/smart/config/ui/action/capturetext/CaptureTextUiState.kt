@@ -29,4 +29,8 @@ data class CaptureTextUiState(
     val detectionAreaDescription: String,
     val detectionAreaError: Boolean,
     val alphabetDesc: String,
+    val isColorLabEnabled: Boolean,
+    val colorSampleAreaDescription: String,
+    val colorSampleAreaError: Boolean,
+    val colorToleranceLabText: String,
 )

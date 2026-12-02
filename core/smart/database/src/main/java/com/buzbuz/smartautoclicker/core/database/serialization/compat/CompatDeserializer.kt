@@ -464,6 +464,13 @@ internal open class CompatDeserializer : Deserializer() {
         val area = jsonCondition.getRect("detectionAreaLeft", "detectionAreaTop", "detectionAreaRight", "detectionAreaBottom")
             ?: return null
 
+        val colorSampleArea = jsonCondition.getRect(
+            "colorSampleLeft",
+            "colorSampleTop",
+            "colorSampleRight",
+            "colorSampleBottom",
+        )
+
         return ConditionEntity(
             id = id,
             eventId = eventId,
@@ -480,6 +487,11 @@ internal open class CompatDeserializer : Deserializer() {
             textListMode = jsonCondition.getEnum<TextListCompareMode>("textListMode") ?: TextListCompareMode.IN_FILE_LIST,
             textListMatchType = jsonCondition.getEnum<TextMatchType>("textListMatchType") ?: TextMatchType.FUZZY_SUBSTRING,
             textTargetName = targetName,
+            colorSampleLeft = colorSampleArea?.left,
+            colorSampleTop = colorSampleArea?.top,
+            colorSampleRight = colorSampleArea?.right,
+            colorSampleBottom = colorSampleArea?.bottom,
+            colorToleranceLab = jsonCondition.getDouble("colorToleranceLab")?.toFloat(),
         )
     }
 
@@ -526,6 +538,7 @@ internal open class CompatDeserializer : Deserializer() {
             ActionType.SYSTEM -> deserializeActionSystem(jsonAction)
             ActionType.TEXT -> deserializeActionSetText(jsonAction)
             ActionType.CAPTURE_TEXT -> deserializeActionCaptureText(jsonAction)
+            ActionType.INPUT_TEXT -> deserializeActionInputText(jsonAction)
             null -> null
         }
 
@@ -709,6 +722,13 @@ internal open class CompatDeserializer : Deserializer() {
             ?: return null
         val targetName = jsonCaptureText.getString("captureTextTargetName") ?: return null
 
+        val colorSampleArea = jsonCaptureText.getRect(
+            "colorSampleLeft",
+            "colorSampleTop",
+            "colorSampleRight",
+            "colorSampleBottom",
+        )
+
         return ActionEntity(
             id = id,
             eventId = eventId,
@@ -724,6 +744,32 @@ internal open class CompatDeserializer : Deserializer() {
                 ?: CaptureTargetType.STRING_VAR,
             captureTextTargetName = targetName,
             captureDeduplicate = jsonCaptureText.getBoolean("captureDeduplicate") ?: true,
+            colorSampleLeft = colorSampleArea?.left,
+            colorSampleTop = colorSampleArea?.top,
+            colorSampleRight = colorSampleArea?.right,
+            colorSampleBottom = colorSampleArea?.bottom,
+            colorToleranceLab = jsonCaptureText.getDouble("colorToleranceLab")?.toFloat(),
+        )
+    }
+
+    @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
+    open fun deserializeActionInputText(jsonInputText: JsonObject): ActionEntity? {
+        val id = jsonInputText.getLong("id", true) ?: return null
+        val eventId = jsonInputText.getLong("eventId", true) ?: return null
+
+        return ActionEntity(
+            id = id,
+            eventId = eventId,
+            name = jsonInputText.getString("name") ?: "",
+            priority = jsonInputText.getInt("priority")?.coerceAtLeast(0) ?: 0,
+            type = ActionType.INPUT_TEXT,
+            textToInput = jsonInputText.getString("textToInput") ?: "",
+            clearBeforeInput = jsonInputText.getBoolean("clearBeforeInput") ?: true,
+            pressEnterAfter = jsonInputText.getBoolean("pressEnterAfter") ?: true,
+            inputFieldX = jsonInputText.getInt("inputFieldX"),
+            inputFieldY = jsonInputText.getInt("inputFieldY"),
+            confirmX = jsonInputText.getInt("confirmX"),
+            confirmY = jsonInputText.getInt("confirmY"),
         )
     }
 

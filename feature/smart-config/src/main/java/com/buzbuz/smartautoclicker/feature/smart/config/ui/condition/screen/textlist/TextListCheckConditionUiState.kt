@@ -32,4 +32,8 @@ data class TextListCheckConditionUiState(
     val detectionAreaError: Boolean,
     val detectionThreshold: Int,
     val alphabetDesc: String,
+    val isColorLabEnabled: Boolean,
+    val colorSampleAreaDescription: String,
+    val colorSampleAreaError: Boolean,
+    val colorToleranceLabText: String,
 )

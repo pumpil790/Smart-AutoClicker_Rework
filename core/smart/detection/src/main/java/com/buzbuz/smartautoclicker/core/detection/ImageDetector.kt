@@ -132,6 +132,15 @@ interface ImageDetector : AutoCloseable {
         detectionArea: Rect,
     ): TextReadResult = TextReadResult()
 
+    /**
+     * Computes the mean CIE Lab color (OpenCV 8U Lab scale 0..255: [L, a, b]) over [area] on the current screen frame.
+     * [setScreenBitmap] must have been called first.
+     *
+     * @param area the region of the screen to sample (in scaled screen coordinates).
+     * @return a 3-element FloatArray `[L, a, b]`, or null if the area is invalid/empty.
+     */
+    fun computeMeanLab(area: Rect): FloatArray? = null
+
     /** Release the resources of the screen image set with [setScreenBitmap]. */
     fun releaseScreenBitmap(screenBitmap: Bitmap)
 }

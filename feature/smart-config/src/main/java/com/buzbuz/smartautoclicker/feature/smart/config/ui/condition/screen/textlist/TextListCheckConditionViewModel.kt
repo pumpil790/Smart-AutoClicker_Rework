@@ -23,6 +23,7 @@ import androidx.lifecycle.viewModelScope
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TextListCompareMode
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TextMatchType
+import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.formatters.getDisplayNameResId
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.formatters.toAreaDisplayText
@@ -80,8 +81,14 @@ class TextListCheckConditionViewModel @Inject constructor(
         updateEditedCondition { it.copy(targetName = targetName) }
     }
 
+    private var cachedColorSampleArea: Rect? = null
+
     fun setMatchTypeIndex(index: Int) {
-        val type = if (index == 1) TextMatchType.EXACT_NORMALIZED else TextMatchType.FUZZY_SUBSTRING
+        val type = when (index) {
+            1 -> TextMatchType.EXACT_NORMALIZED
+            2 -> TextMatchType.FUZZY_FULL
+            else -> TextMatchType.FUZZY_SUBSTRING
+        }
         updateEditedCondition { it.copy(matchType = type) }
     }
 
@@ -97,6 +104,30 @@ class TextListCheckConditionViewModel @Inject constructor(
         updateEditedCondition { it.copy(threshold = value.coerceIn(50, 100)) }
     }
 
+    fun toggleColorLabEnabled() {
+        updateEditedCondition { condition ->
+            if (condition.colorSampleArea != null) {
+                if (!condition.colorSampleArea!!.isEmpty) {
+                    cachedColorSampleArea = Rect(condition.colorSampleArea)
+                }
+                condition.copy(colorSampleArea = null)
+            } else {
+                condition.copy(colorSampleArea = cachedColorSampleArea?.let { Rect(it) } ?: Rect())
+            }
+        }
+    }
+
+    fun setColorSampleArea(area: Rect) {
+        cachedColorSampleArea = Rect(area)
+        updateEditedCondition { it.copy(colorSampleArea = area) }
+    }
+
+    fun setColorToleranceLab(raw: String) {
+        val parsed = raw.trim().replace(',', '.').toFloatOrNull() ?: return
+        val clamped = parsed.coerceIn(1f, 255f)
+        updateEditedCondition { it.copy(colorToleranceLab = clamped) }
+    }
+
     private fun updateEditedCondition(
         closure: (oldValue: ScreenCondition.TextListCheck) -> ScreenCondition.TextListCheck?,
     ) {
@@ -107,8 +138,20 @@ class TextListCheckConditionViewModel @Inject constructor(
         }
     }
 
-    private fun ScreenCondition.TextListCheck.toUiState(context: Context): TextListCheckConditionUiState =
-        TextListCheckConditionUiState(
+    private fun ScreenCondition.TextListCheck.toUiState(context: Context): TextListCheckConditionUiState {
+        val colorArea = colorSampleArea
+        val isLabEnabled = colorArea != null
+        val colorAreaDesc = when {
+            colorArea == null || colorArea.isEmpty -> context.getString(R.string.field_color_lab_area_unset)
+            else -> colorArea.toAreaDisplayText(context)
+        }
+        val tolText = if (colorToleranceLab % 1f == 0f) {
+            colorToleranceLab.toInt().toString()
+        } else {
+            colorToleranceLab.toString()
+        }
+
+        return TextListCheckConditionUiState(
             canBeSaved = isComplete(),
             name = name,
             nameError = name.isEmpty(),
@@ -121,5 +164,10 @@ class TextListCheckConditionViewModel @Inject constructor(
             detectionAreaError = detectionArea.isEmpty,
             detectionThreshold = threshold.coerceIn(50, 100),
             alphabetDesc = context.getString(alphabet.getDisplayNameResId()),
+            isColorLabEnabled = isLabEnabled,
+            colorSampleAreaDescription = colorAreaDesc,
+            colorSampleAreaError = isLabEnabled && colorArea.isEmpty,
+            colorToleranceLabText = tolText,
         )
+    }
 }

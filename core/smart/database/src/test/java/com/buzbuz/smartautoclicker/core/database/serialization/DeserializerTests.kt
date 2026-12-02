@@ -157,6 +157,100 @@ class DeserializerTests {
         )
 
         val jsonScenario = scenario.encodeToJsonObject()
+        val deserialized = DeserializerFactory.create(26)
+            ?.deserializeCompleteScenario(jsonScenario)
+
+        assertNotNull(deserialized)
+        assertEquals(scenario, deserialized)
+        assertNull(deserialized!!.events[0].conditions[0].colorSampleLeft)
+        assertNull(deserialized.events[0].conditions[0].colorToleranceLab)
+        assertNull(deserialized.events[0].actions[0].action.colorSampleLeft)
+        assertNull(deserialized.events[0].actions[0].action.textToInput)
+    }
+
+    @Test
+    fun deserialization_v27_labFuzzyFullAndInputText_roundTrip() {
+        val scenario = CompleteScenario(
+            scenario = ScenarioEntity(1, "WardrobeV5", 1200, 0.0, false),
+            events = listOf(
+                CompleteEventEntity(
+                    event = EventEntity(1, 1, "Check Wardrobe Lab", 1, 0, true, EventType.IMAGE_EVENT),
+                    conditions = listOf(
+                        ConditionEntity(
+                            id = 10,
+                            eventId = 1,
+                            name = "In list with Lab",
+                            type = ConditionType.ON_TEXT_LIST_CHECK,
+                            priority = 0,
+                            shouldBeDetected = true,
+                            threshold = 80,
+                            detectionAreaLeft = 100,
+                            detectionAreaTop = 200,
+                            detectionAreaRight = 500,
+                            detectionAreaBottom = 300,
+                            textAlphabet = "CYRILLIC",
+                            textListMode = TextListCompareMode.IN_FILE_LIST,
+                            textListMatchType = TextMatchType.FUZZY_FULL,
+                            textTargetName = "wardrobe",
+                            colorSampleLeft = 528,
+                            colorSampleTop = 326,
+                            colorSampleRight = 672,
+                            colorSampleBottom = 374,
+                            colorToleranceLab = 18.0f,
+                        )
+                    ),
+                    actions = listOf(
+                        CompleteActionEntity(
+                            action = ActionEntity(
+                                id = 20,
+                                eventId = 1,
+                                priority = 0,
+                                name = "Capture item Lab",
+                                type = ActionType.CAPTURE_TEXT,
+                                detectionAreaLeft = 100,
+                                detectionAreaTop = 200,
+                                detectionAreaRight = 500,
+                                detectionAreaBottom = 300,
+                                textAlphabet = "CYRILLIC",
+                                captureTextTargetType = CaptureTargetType.FILE_LIST,
+                                captureTextTargetName = "wardrobe",
+                                captureDeduplicate = true,
+                                colorSampleLeft = 528,
+                                colorSampleTop = 326,
+                                colorSampleRight = 672,
+                                colorSampleBottom = 374,
+                                colorToleranceLab = 18.0f,
+                            ),
+                            gestureFingers = emptyList(),
+                            intentExtras = emptyList(),
+                            eventsToggle = emptyList(),
+                        ),
+                        CompleteActionEntity(
+                            action = ActionEntity(
+                                id = 21,
+                                eventId = 1,
+                                priority = 1,
+                                name = "Answer riddle",
+                                type = ActionType.INPUT_TEXT,
+                                textToInput = "Зазеркалье",
+                                clearBeforeInput = true,
+                                pressEnterAfter = true,
+                                inputFieldX = 600,
+                                inputFieldY = 900,
+                                confirmX = 1050,
+                                confirmY = 900,
+                            ),
+                            gestureFingers = emptyList(),
+                            intentExtras = emptyList(),
+                            eventsToggle = emptyList(),
+                        ),
+                    ),
+                )
+            ),
+            counters = emptyList(),
+        )
+
+        val jsonScenario = scenario.encodeToJsonObject()
         val deserialized = DeserializerFactory.create(DATABASE_VERSION)
             ?.deserializeCompleteScenario(jsonScenario)
 

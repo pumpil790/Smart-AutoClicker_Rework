@@ -24,6 +24,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.CaptureText
 import com.buzbuz.smartautoclicker.core.domain.model.action.ChangeCounter
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.Gesture
+import com.buzbuz.smartautoclicker.core.domain.model.action.InputText
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Notification
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
@@ -36,6 +37,7 @@ import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.capturetext.Ca
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.changecounter.ChangeCounterDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.click.ClickDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.gesture.GestureDialog
+import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.inputtext.InputTextDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.intent.IntentDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.notification.NotificationDialog
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.action.pause.PauseDialog
@@ -69,6 +71,7 @@ internal fun EditionRepository.createNewAction(context: Context, choice: ActionT
     ActionTypeChoice.Notification -> editedItemsBuilder.createNewNotification(context)
     ActionTypeChoice.System -> editedItemsBuilder.createNewSystemAction(context)
     ActionTypeChoice.SetText -> editedItemsBuilder.createNewSetText(context)
+    ActionTypeChoice.InputText -> editedItemsBuilder.createNewInputText(context)
     ActionTypeChoice.CaptureText -> editedItemsBuilder.createNewCaptureText(context)
     ActionTypeChoice.Copy -> throw IllegalArgumentException("Unsupported action type for creation $choice")
 }
@@ -124,6 +127,7 @@ internal fun BaseOverlay.showActionConfigDialog(configurator: ActionConfigurator
         is ToggleEvent -> ToggleEventDialog(actionConfigDialogListener)
         is ChangeCounter -> ChangeCounterDialog(actionConfigDialogListener)
         is SetText -> SetTextDialog(actionConfigDialogListener)
+        is InputText -> InputTextDialog(actionConfigDialogListener)
         is CaptureText -> CaptureTextDialog(actionConfigDialogListener)
         is Notification -> {
             if (PermissionPostNotification().checkIfGranted(context)) NotificationDialog(actionConfigDialogListener)

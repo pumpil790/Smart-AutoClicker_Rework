@@ -166,6 +166,8 @@ sealed class ScreenCondition : Condition(), Prioritizable {
         val compareMode: TextListCompareMode,
         val matchType: TextMatchType,
         val targetName: String,
+        val colorSampleArea: Rect? = null,
+        val colorToleranceLab: Float = DEFAULT_COLOR_TOLERANCE_LAB,
     ) : ScreenCondition(), Prioritizable {
 
         override fun isComplete(): Boolean =
@@ -174,6 +176,7 @@ sealed class ScreenCondition : Condition(), Prioritizable {
         override fun hashCodeNoIds(): Int =
             name.hashCode() + threshold.hashCode() + shouldBeDetected.hashCode() +
                     detectionArea.hashCode() + priority.hashCode() + alphabet.hashCode() +
-                    compareMode.hashCode() + matchType.hashCode() + targetName.hashCode()
+                    compareMode.hashCode() + matchType.hashCode() + targetName.hashCode() +
+                    (colorSampleArea?.hashCode() ?: 0) + colorToleranceLab.hashCode()
     }
 }

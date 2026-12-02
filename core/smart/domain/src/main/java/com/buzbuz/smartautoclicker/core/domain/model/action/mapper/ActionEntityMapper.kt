@@ -30,6 +30,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.CaptureText
 import com.buzbuz.smartautoclicker.core.domain.model.action.ChangeCounter
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.Gesture
+import com.buzbuz.smartautoclicker.core.domain.model.action.InputText
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Notification
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
@@ -56,6 +57,7 @@ internal fun Action.toEntity(): ActionEntity {
         is SystemAction -> toSystemActionEntity()
         is SetText -> toSetTextEntity()
         is CaptureText -> toCaptureTextEntity()
+        is InputText -> toInputTextEntity()
     }
 }
 
@@ -236,6 +238,27 @@ private fun CaptureText.toCaptureTextEntity(): ActionEntity =
         },
         captureTextTargetName = targetName,
         captureDeduplicate = deduplicate,
+        colorSampleLeft = colorSampleArea?.left,
+        colorSampleTop = colorSampleArea?.top,
+        colorSampleRight = colorSampleArea?.right,
+        colorSampleBottom = colorSampleArea?.bottom,
+        colorToleranceLab = colorToleranceLab,
+    )
+
+private fun InputText.toInputTextEntity(): ActionEntity =
+    ActionEntity(
+        id = id.databaseId,
+        eventId = eventId.databaseId,
+        priority = priority,
+        name = name!!,
+        type = ActionType.INPUT_TEXT,
+        textToInput = textToInput,
+        clearBeforeInput = clearBeforeInput,
+        pressEnterAfter = pressEnterAfter,
+        inputFieldX = inputFieldX,
+        inputFieldY = inputFieldY,
+        confirmX = confirmX,
+        confirmY = confirmY,
     )
 
 private fun CoordinatesValue.toCoordinatesType(): CoordinatesType =

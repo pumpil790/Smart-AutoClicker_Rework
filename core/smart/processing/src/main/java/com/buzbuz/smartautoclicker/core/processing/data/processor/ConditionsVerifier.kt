@@ -30,10 +30,12 @@ import com.buzbuz.smartautoclicker.core.domain.model.ConditionOperator
 import com.buzbuz.smartautoclicker.core.domain.model.counter.CounterOperationValue
 import com.buzbuz.smartautoclicker.core.domain.model.OR
 import com.buzbuz.smartautoclicker.core.domain.model.condition.Condition
+import com.buzbuz.smartautoclicker.core.domain.model.condition.LabColor
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TextListCompareMode
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TriggerCondition
 import com.buzbuz.smartautoclicker.core.domain.model.counter.ComparisonOperation
+import com.buzbuz.smartautoclicker.core.domain.wordlists.TextListMatchResult
 import com.buzbuz.smartautoclicker.core.domain.wordlists.TextMatchingUtils
 import com.buzbuz.smartautoclicker.core.processing.data.processor.state.ProcessingState
 import com.buzbuz.smartautoclicker.core.processing.data.scaling.ScalingManager
@@ -300,33 +302,46 @@ internal class ConditionsVerifier(
 
         val foldCyrillicHomoglyphs = condition.alphabet == OCRAlphabet.CYRILLIC
 
-        val (isMatched, scorePercent) = when (condition.compareMode) {
+        // Compute mean CIE Lab once per check (outside any wordlist iteration)
+        val currentLab = conditionScalingInfo.colorSampleArea?.let { scaledColorArea ->
+            LabColor.fromFloatArray(imageDetector.computeMeanLab(scaledColorArea))
+        }
+
+        val matchResult: TextListMatchResult = when (condition.compareMode) {
             TextListCompareMode.EQUALS_STRING_VAR -> {
                 val targetValue = state.getStringVariable(condition.targetName)
                 if (targetValue.isNullOrBlank()) {
-                    false to 0.0
+                    TextListMatchResult(isMatched = false, scorePercent = 0.0, matchedDeltaLab = null)
                 } else {
-                    TextMatchingUtils.matchText(
+                    TextMatchingUtils.matchEntryWithLab(
                         recognizedText = readResult.text,
-                        targetText = targetValue,
+                        rawEntry = targetValue,
                         matchType = condition.matchType,
                         thresholdPercent = condition.threshold,
                         foldCyrillicHomoglyphs = foldCyrillicHomoglyphs,
+                        currentLab = currentLab,
+                        colorToleranceLab = condition.colorToleranceLab,
                     )
                 }
             }
 
             TextListCompareMode.IN_FILE_LIST -> {
                 val entries = state.getWordlistEntries(condition.targetName)
-                TextMatchingUtils.matchAgainstList(
+                TextMatchingUtils.matchAgainstListWithLab(
                     recognizedText = readResult.text,
                     entries = entries,
                     matchType = condition.matchType,
                     thresholdPercent = condition.threshold,
                     foldCyrillicHomoglyphs = foldCyrillicHomoglyphs,
+                    currentLab = currentLab,
+                    colorToleranceLab = condition.colorToleranceLab,
                 )
             }
         }
+
+        val isMatched = matchResult.isMatched
+        val scorePercent = matchResult.scorePercent
+        val dLab = matchResult.matchedDeltaLab
 
         val box = if (!readResult.boundingBox.isEmpty) readResult.boundingBox else conditionScalingInfo.detectionArea
         val result = ProcessedConditionResult.Screen(
@@ -339,9 +354,10 @@ internal class ConditionsVerifier(
         )
 
         if (result.isFulfilled) {
+            val dLabStr = dLab?.let { "%.1f".format(Locale.US, it) } ?: "none"
             Log.i(
                 RUNNER_LOG_TAG,
-                "OCR_MATCH type=TEXT_LIST mode=${condition.compareMode} target=\"${condition.targetName}\" text=\"${readResult.text}\" score=${"%.1f".format(Locale.US, scorePercent)} pos=${result.position}",
+                "OCR_MATCH type=TEXT_LIST mode=${condition.compareMode} match=${condition.matchType} target=\"${condition.targetName}\" text=\"${readResult.text}\" score=${"%.1f".format(Locale.US, scorePercent)} dLab=$dLabStr",
             )
         }
 

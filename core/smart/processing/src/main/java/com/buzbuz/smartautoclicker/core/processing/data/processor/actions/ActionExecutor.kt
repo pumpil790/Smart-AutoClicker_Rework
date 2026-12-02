@@ -33,15 +33,19 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
 import com.buzbuz.smartautoclicker.core.domain.model.action.ToggleEvent
+import com.buzbuz.smartautoclicker.core.detection.ImageDetector
 import com.buzbuz.smartautoclicker.core.domain.model.action.CaptureText
 import com.buzbuz.smartautoclicker.core.domain.model.action.ChangeCounter
 import com.buzbuz.smartautoclicker.core.domain.model.action.Gesture
+import com.buzbuz.smartautoclicker.core.domain.model.action.InputText
 import com.buzbuz.smartautoclicker.core.domain.model.action.gesture.GestureFingerMotion
 import com.buzbuz.smartautoclicker.core.domain.model.action.gesture.GestureFingerMotion.Release.Hold
 import com.buzbuz.smartautoclicker.core.domain.model.action.Notification
 import com.buzbuz.smartautoclicker.core.domain.model.action.SetText
 import com.buzbuz.smartautoclicker.core.domain.model.action.SystemAction
 import com.buzbuz.smartautoclicker.core.domain.model.action.intent.putDomainExtra
+import com.buzbuz.smartautoclicker.core.domain.model.condition.LabColor
+import com.buzbuz.smartautoclicker.core.domain.model.condition.formatWordlistEntry
 import com.buzbuz.smartautoclicker.core.domain.model.event.Event
 import com.buzbuz.smartautoclicker.core.processing.data.processor.ConditionsResults
 import com.buzbuz.smartautoclicker.core.processing.data.processor.FrameTextReadCache
@@ -71,6 +75,7 @@ internal class ActionExecutor(
     private val currentTimeMs: () -> Long = System::currentTimeMillis,
     private val frameTextReadCache: FrameTextReadCache? = null,
     private val scalingManager: ScalingManager? = null,
+    private val imageDetector: ImageDetector? = null,
 ) {
 
     init { androidExecutor.resetState() }
@@ -122,6 +127,7 @@ internal class ActionExecutor(
                 is SystemAction -> executeSystemAction(action)
                 is SetText -> executeSetText(action)
                 is CaptureText -> executeCaptureText(action)
+                is InputText -> executeInputText(event, action)
             }
         }
     }
@@ -399,11 +405,23 @@ internal class ActionExecutor(
         val capturedText = readResult.text.trim()
         if (capturedText.isEmpty()) return
 
-        Log.i(RUNNER_LOG_TAG, "CAPTURE target=${action.targetType}:${action.targetName} text=\"$capturedText\"")
+        val lab: LabColor? = action.colorSampleArea
+            ?.takeIf { !it.isEmpty }
+            ?.let { colorArea ->
+                val scaledColorArea = scalingManager?.scaleDownDetectionArea(colorArea) ?: colorArea
+                LabColor.fromFloatArray(imageDetector?.computeMeanLab(scaledColorArea))
+            }
+        val labStr = lab?.format()
+        val formatted = formatWordlistEntry(capturedText, lab)
+
+        Log.i(
+            RUNNER_LOG_TAG,
+            "CAPTURE target=${action.targetType}:${action.targetName} text=\"$capturedText\" lab=${labStr ?: "none"}",
+        )
 
         when (action.targetType) {
             CaptureText.TargetType.STRING_VAR ->
-                processingState.setStringVariable(action.targetName, capturedText)
+                processingState.setStringVariable(action.targetName, formatted)
 
             CaptureText.TargetType.FILE_LIST ->
                 processingState.appendToWordlist(
@@ -411,8 +429,29 @@ internal class ActionExecutor(
                     value = capturedText,
                     deduplicate = action.deduplicate,
                     foldCyrillicHomoglyphs = action.alphabet == OCRAlphabet.CYRILLIC,
+                    lab = lab,
+                    colorToleranceLab = action.colorToleranceLab,
                 )
         }
+    }
+
+    private suspend fun executeInputText(event: Event, action: InputText) {
+        val result = withContext(Dispatchers.Main) {
+            androidExecutor.inputText(
+                text = action.textToInput,
+                clearBeforeInput = action.clearBeforeInput,
+                pressEnterAfter = action.pressEnterAfter,
+                inputFieldX = action.inputFieldX,
+                inputFieldY = action.inputFieldY,
+                confirmX = action.confirmX,
+                confirmY = action.confirmY,
+            )
+        }
+
+        Log.i(
+            RUNNER_LOG_TAG,
+            "INPUT_TEXT event=\"${event.name}\" action=\"${action.name}\" text=\"${action.textToInput}\" method=${result.method} enter=${result.enterStatus}",
+        )
     }
 }
 

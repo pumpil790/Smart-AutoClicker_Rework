@@ -19,6 +19,7 @@ package com.buzbuz.smartautoclicker.core.domain.model.action
 import android.graphics.Rect
 import com.buzbuz.smartautoclicker.code.smart.detectionmodels.text.domain.OCRAlphabet
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
+import com.buzbuz.smartautoclicker.core.domain.model.condition.DEFAULT_COLOR_TOLERANCE_LAB
 
 /**
  * Action that reads text from a screen region via OCR and stores it in a runtime string variable
@@ -34,6 +35,8 @@ data class CaptureText(
     val targetType: TargetType,
     val targetName: String,
     val deduplicate: Boolean = true,
+    val colorSampleArea: Rect? = null,
+    val colorToleranceLab: Float = DEFAULT_COLOR_TOLERANCE_LAB,
 ) : Action() {
 
     enum class TargetType {
@@ -46,11 +49,13 @@ data class CaptureText(
 
     override fun hashCodeNoIds(): Int =
         name.hashCode() + detectionArea.hashCode() + alphabet.hashCode() +
-                targetType.hashCode() + targetName.hashCode() + deduplicate.hashCode()
+                targetType.hashCode() + targetName.hashCode() + deduplicate.hashCode() +
+                (colorSampleArea?.hashCode() ?: 0) + colorToleranceLab.hashCode()
 
     override fun deepCopy(): CaptureText = copy(
         name = name?.let { "" + it },
         detectionArea = Rect(detectionArea),
         targetName = "" + targetName,
+        colorSampleArea = colorSampleArea?.let { Rect(it) },
     )
 }

@@ -308,6 +308,33 @@ extern "C" {
         return resultString;
     }
 
+    JNIEXPORT jboolean JNICALL Java_com_buzbuz_smartautoclicker_core_detection_NativeDetector_computeMeanLabNative(
+            JNIEnv *env,
+            jobject self,
+            jint x,
+            jint y,
+            jint width,
+            jint height,
+            jfloatArray outLab
+    ) {
+        auto detector = getDetectorFromJavaRef(env, self);
+        if (!detector || outLab == nullptr || env->GetArrayLength(outLab) < 3) return JNI_FALSE;
+
+        try {
+            float lab[3] = {0.0f, 0.0f, 0.0f};
+            if (!detector->computeMeanLab(cv::Rect(x, y, width, height), lab)) {
+                return JNI_FALSE;
+            }
+            jfloat jlab[3] = {lab[0], lab[1], lab[2]};
+            env->SetFloatArrayRegion(outLab, 0, 3, jlab);
+            return JNI_TRUE;
+        } catch (...) {
+            throwRuntimeException(env, "Invalid detection arguments for computeMeanLab");
+        }
+
+        return JNI_FALSE;
+    }
+
     JNIEXPORT void JNICALL Java_com_buzbuz_smartautoclicker_core_detection_NativeDetector_releaseScreenImage(
             JNIEnv *env,
             jobject self,

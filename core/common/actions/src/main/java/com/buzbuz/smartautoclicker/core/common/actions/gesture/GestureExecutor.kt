@@ -19,6 +19,7 @@ package com.buzbuz.smartautoclicker.core.common.actions.gesture
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityService.GestureResultCallback
 import android.accessibilityservice.GestureDescription
+import android.graphics.Path
 import android.os.SystemClock
 import android.util.Log
 
@@ -140,6 +141,17 @@ internal class GestureExecutor @Inject constructor(
                 dispatchGesture(service, release)
             }
         }
+    }
+
+    /** Dispatch a single short tap gesture at screen coordinates ([x], [y]). */
+    suspend fun dispatchTap(service: AccessibilityService, x: Int, y: Int): Boolean {
+        val fx = x.toFloat().coerceAtLeast(0f)
+        val fy = y.toFloat().coerceAtLeast(0f)
+        val path = Path().apply { moveTo(fx, fy) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, TAP_GESTURE_DURATION_MS))
+            .build()
+        return dispatchGesture(service, gesture)
     }
 
     private suspend fun dispatchGesture(service: AccessibilityService, gesture: GestureDescription): Boolean =
@@ -272,4 +284,5 @@ private const val CRASH_KEY_MAX_LENGTH = 512
 private const val KEY_GESTURE_STATS = "gesture_stats"
 private const val KEY_GESTURE_LAST_EXCEPTION = "gesture_last_exception"
 
+private const val TAP_GESTURE_DURATION_MS = 50L
 private const val TAG = "GestureExecutor"

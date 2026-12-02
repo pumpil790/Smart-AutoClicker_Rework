@@ -129,6 +129,11 @@ private fun ScreenCondition.TextListCheck.toTextListCheckConditionEntity() = Con
     textListMode = compareMode.toEntity(),
     textListMatchType = matchType.toEntity(),
     textTargetName = targetName,
+    colorSampleLeft = colorSampleArea?.left,
+    colorSampleTop = colorSampleArea?.top,
+    colorSampleRight = colorSampleArea?.right,
+    colorSampleBottom = colorSampleArea?.bottom,
+    colorToleranceLab = colorToleranceLab,
 )
 
 private fun TriggerCondition.OnBroadcastReceived.toBroadcastReceivedEntity(): ConditionEntity =
@@ -248,6 +253,8 @@ private fun ConditionEntity.toDomainTextListCheckCondition(cleanIds: Boolean = f
         compareMode = textListMode.toDomain(),
         matchType = textListMatchType.toDomain(),
         targetName = textTargetName ?: "",
+        colorSampleArea = getColorSampleArea(),
+        colorToleranceLab = colorToleranceLab ?: DEFAULT_COLOR_TOLERANCE_LAB,
     )
 
 private fun ConditionEntity.toDomainBroadcastReceived(cleanIds: Boolean = false): TriggerCondition =
@@ -288,6 +295,12 @@ private fun ConditionEntity.getDetectionArea(): Rect? =
     else
         null
 
+private fun ConditionEntity.getColorSampleArea(): Rect? =
+    if (colorSampleLeft != null && colorSampleTop != null && colorSampleRight != null && colorSampleBottom != null)
+        Rect(colorSampleLeft!!, colorSampleTop!!, colorSampleRight!!, colorSampleBottom!!)
+    else
+        null
+
 private fun DbNumberFormatType?.toDomain(): NumberFormatType =
     when (this) {
         DbNumberFormatType.DOT_DECIMAL -> NumberFormatType.DOT_DECIMAL
@@ -324,6 +337,7 @@ private fun TextListCompareMode.toEntity(): DbTextListCompareMode =
 private fun DbTextMatchType?.toDomain(): TextMatchType =
     when (this) {
         DbTextMatchType.EXACT_NORMALIZED -> TextMatchType.EXACT_NORMALIZED
+        DbTextMatchType.FUZZY_FULL -> TextMatchType.FUZZY_FULL
         DbTextMatchType.FUZZY_SUBSTRING, null -> TextMatchType.FUZZY_SUBSTRING
     }
 
@@ -331,4 +345,5 @@ private fun TextMatchType.toEntity(): DbTextMatchType =
     when (this) {
         TextMatchType.EXACT_NORMALIZED -> DbTextMatchType.EXACT_NORMALIZED
         TextMatchType.FUZZY_SUBSTRING -> DbTextMatchType.FUZZY_SUBSTRING
+        TextMatchType.FUZZY_FULL -> DbTextMatchType.FUZZY_FULL
     }

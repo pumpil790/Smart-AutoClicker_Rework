@@ -89,6 +89,9 @@ internal class EditionDefaultValues {
     fun captureTextName(context: Context): String =
         context.getString(R.string.default_capture_text_name)
 
+    fun inputTextName(context: Context): String =
+        context.getString(R.string.default_input_text_name)
+
     fun counterComparisonOperation(): ComparisonOperation =
         ComparisonOperation.EQUALS
 }

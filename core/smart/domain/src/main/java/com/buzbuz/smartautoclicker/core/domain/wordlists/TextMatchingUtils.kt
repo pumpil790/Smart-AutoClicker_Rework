@@ -16,11 +16,21 @@
  */
 package com.buzbuz.smartautoclicker.core.domain.wordlists
 
+import com.buzbuz.smartautoclicker.core.domain.model.condition.DEFAULT_COLOR_TOLERANCE_LAB
+import com.buzbuz.smartautoclicker.core.domain.model.condition.LabColor
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TextMatchType
+import com.buzbuz.smartautoclicker.core.domain.model.condition.parseWordlistEntry
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+
+/** Detailed match result for text + optional CIE Lab color fingerprint comparison. */
+data class TextListMatchResult(
+    val isMatched: Boolean,
+    val scorePercent: Double,
+    val matchedDeltaLab: Float? = null,
+)
 
 /**
  * UTF-8 text normalization and codepoint Damerau-Levenshtein fuzzy string matching
@@ -118,7 +128,43 @@ object TextMatchingUtils {
                 val scorePercent = score * 100.0
                 (scorePercent + 1e-3 >= thresholdPercent.coerceIn(1, 100)) to scorePercent
             }
+
+            TextMatchType.FUZZY_FULL -> {
+                val scorePercent = fullStringSimilarityPercent(normRecognized, normTarget)
+                (scorePercent + 1e-3 >= thresholdPercent.coerceIn(1, 100)) to scorePercent
+            }
         }
+    }
+
+    /**
+     * Full-string Damerau-Levenshtein similarity (0.0..100.0) without sliding window.
+     * Computes similarity on both normalized strings and space-collapsed strings, returning the maximum.
+     */
+    fun fullStringSimilarityPercent(normA: String, normB: String): Double {
+        if (normA.isEmpty() || normB.isEmpty()) return 0.0
+        if (normA == normB) return 100.0
+
+        val aCp = normA.toCodePoints()
+        val bCp = normB.toCodePoints()
+        val maxLenSpaced = max(aCp.size, bCp.size)
+        val simSpaced = 1.0 - damerauLevenshteinDistance(aCp, bCp).toDouble() / maxLenSpaced.toDouble()
+
+        val aNoSp = normA.replace(" ", "")
+        val bNoSp = normB.replace(" ", "")
+        val simNoSp = if (aNoSp.isNotEmpty() && bNoSp.isNotEmpty()) {
+            if (aNoSp == bNoSp) {
+                1.0
+            } else {
+                val aNoSpCp = aNoSp.toCodePoints()
+                val bNoSpCp = bNoSp.toCodePoints()
+                val maxLenNoSp = max(aNoSpCp.size, bNoSpCp.size)
+                1.0 - damerauLevenshteinDistance(aNoSpCp, bNoSpCp).toDouble() / maxLenNoSp.toDouble()
+            }
+        } else {
+            0.0
+        }
+
+        return max(0.0, max(simSpaced, simNoSp)) * 100.0
     }
 
     /**
@@ -132,39 +178,171 @@ object TextMatchingUtils {
         thresholdPercent: Int,
         foldCyrillicHomoglyphs: Boolean = false,
     ): Pair<Boolean, Double> {
-        val normRecognized = normalize(recognizedText, foldCyrillicHomoglyphs = foldCyrillicHomoglyphs)
-        if (normRecognized.isEmpty() || entries.isEmpty()) return false to 0.0
+        val result = matchAgainstListWithLab(
+            recognizedText = recognizedText,
+            entries = entries,
+            matchType = matchType,
+            thresholdPercent = thresholdPercent,
+            foldCyrillicHomoglyphs = foldCyrillicHomoglyphs,
+            currentLab = null,
+        )
+        return result.isMatched to result.scorePercent
+    }
 
-        if (matchType == TextMatchType.EXACT_NORMALIZED) {
-            for (entry in entries) {
-                if (normalize(entry, foldCyrillicHomoglyphs = foldCyrillicHomoglyphs) == normRecognized) {
-                    return true to 100.0
-                }
-            }
-            return false to 0.0
+    /**
+     * Matches [recognizedText] (and optional [currentLab]) against a single raw entry
+     * (which may optionally contain a `"|L,a,b"` suffix).
+     */
+    fun matchEntryWithLab(
+        recognizedText: String,
+        rawEntry: String,
+        matchType: TextMatchType,
+        thresholdPercent: Int,
+        foldCyrillicHomoglyphs: Boolean = false,
+        currentLab: LabColor? = null,
+        colorToleranceLab: Float = DEFAULT_COLOR_TOLERANCE_LAB,
+    ): TextListMatchResult {
+        val parsed = parseWordlistEntry(rawEntry)
+        val (textMatched, score) = matchText(
+            recognizedText = recognizedText,
+            targetText = parsed.text,
+            matchType = matchType,
+            thresholdPercent = thresholdPercent,
+            foldCyrillicHomoglyphs = foldCyrillicHomoglyphs,
+        )
+        if (!textMatched) {
+            return TextListMatchResult(isMatched = false, scorePercent = score, matchedDeltaLab = null)
+        }
+
+        val entryLab = parsed.lab
+        if (currentLab != null && entryLab != null) {
+            val dLab = currentLab.distanceTo(entryLab)
+            return TextListMatchResult(
+                isMatched = dLab <= colorToleranceLab,
+                scorePercent = score,
+                matchedDeltaLab = dLab,
+            )
+        }
+
+        return TextListMatchResult(isMatched = true, scorePercent = score, matchedDeltaLab = null)
+    }
+
+    /**
+     * Matches [recognizedText] (and optional [currentLab]) against a list of candidate [entries].
+     * Entries may be plain text or `"text|L,a,b"`.
+     */
+    fun matchAgainstListWithLab(
+        recognizedText: String,
+        entries: Collection<String>,
+        matchType: TextMatchType,
+        thresholdPercent: Int,
+        foldCyrillicHomoglyphs: Boolean = false,
+        currentLab: LabColor? = null,
+        colorToleranceLab: Float = DEFAULT_COLOR_TOLERANCE_LAB,
+    ): TextListMatchResult {
+        val normRecognized = normalize(recognizedText, foldCyrillicHomoglyphs = foldCyrillicHomoglyphs)
+        if (normRecognized.isEmpty() || entries.isEmpty()) {
+            return TextListMatchResult(isMatched = false, scorePercent = 0.0, matchedDeltaLab = null)
         }
 
         val threshold = thresholdPercent.coerceIn(1, 100)
         val minSim = threshold / 100.0f
-        val recCodepoints = normRecognized.toCodePoints()
+        val recCodepoints = if (matchType == TextMatchType.FUZZY_SUBSTRING) normRecognized.toCodePoints() else null
+
         var bestScorePercent = 0.0
+        var bestRejectedDeltaLab: Float? = null
 
-        for (entry in entries) {
-            val normEntry = normalize(entry, foldCyrillicHomoglyphs = foldCyrillicHomoglyphs)
+        for (rawEntry in entries) {
+            val parsed = parseWordlistEntry(rawEntry)
+            val normEntry = normalize(parsed.text, foldCyrillicHomoglyphs = foldCyrillicHomoglyphs)
             if (normEntry.isEmpty()) continue
-            if (normRecognized == normEntry) return true to 100.0
 
-            val entryCodepoints = normEntry.toCodePoints()
-            val score = bestSubstringSimilarity(recCodepoints, entryCodepoints, minSim) * 100.0
-            if (score > bestScorePercent) {
-                bestScorePercent = score
-                if (bestScorePercent + 1e-3 >= threshold) {
-                    return true to bestScorePercent
+            val (textMatched, scorePercent) = when (matchType) {
+                TextMatchType.EXACT_NORMALIZED -> {
+                    if (normRecognized == normEntry) true to 100.0 else false to 0.0
                 }
+
+                TextMatchType.FUZZY_SUBSTRING -> {
+                    if (normRecognized == normEntry) {
+                        true to 100.0
+                    } else {
+                        val score = bestSubstringSimilarity(recCodepoints!!, normEntry.toCodePoints(), minSim) * 100.0
+                        (score + 1e-3 >= threshold) to score
+                    }
+                }
+
+                TextMatchType.FUZZY_FULL -> {
+                    val score = fullStringSimilarityPercent(normRecognized, normEntry)
+                    (score + 1e-3 >= threshold) to score
+                }
+            }
+
+            if (scorePercent > bestScorePercent) {
+                bestScorePercent = scorePercent
+            }
+
+            if (!textMatched) continue
+
+            val entryLab = parsed.lab
+            if (currentLab != null && entryLab != null) {
+                val dLab = currentLab.distanceTo(entryLab)
+                if (dLab <= colorToleranceLab) {
+                    return TextListMatchResult(
+                        isMatched = true,
+                        scorePercent = scorePercent,
+                        matchedDeltaLab = dLab,
+                    )
+                } else if (bestRejectedDeltaLab == null || dLab < bestRejectedDeltaLab) {
+                    bestRejectedDeltaLab = dLab
+                }
+            } else {
+                return TextListMatchResult(
+                    isMatched = true,
+                    scorePercent = scorePercent,
+                    matchedDeltaLab = null,
+                )
             }
         }
 
-        return (bestScorePercent + 1e-3 >= threshold) to bestScorePercent
+        return TextListMatchResult(
+            isMatched = false,
+            scorePercent = bestScorePercent,
+            matchedDeltaLab = bestRejectedDeltaLab,
+        )
+    }
+
+    fun damerauLevenshteinDistance(a: IntArray, b: IntArray): Int {
+        val n = a.size
+        val m = b.size
+        if (n == 0) return m
+        if (m == 0) return n
+
+        var prevPrevRow = IntArray(m + 1)
+        var prevRow = IntArray(m + 1) { it }
+        var currRow = IntArray(m + 1)
+
+        for (i in 1..n) {
+            currRow[0] = i
+            val ca = a[i - 1]
+            for (j in 1..m) {
+                val cb = b[j - 1]
+                val cost = if (ca == cb) 0 else 1
+                var value = min(
+                    min(prevRow[j] + 1, currRow[j - 1] + 1),
+                    prevRow[j - 1] + cost,
+                )
+                if (i > 1 && j > 1 && ca == b[j - 2] && a[i - 2] == cb) {
+                    value = min(value, prevPrevRow[j - 2] + 1)
+                }
+                currRow[j] = value
+            }
+            val tmp = prevPrevRow
+            prevPrevRow = prevRow
+            prevRow = currRow
+            currRow = tmp
+        }
+
+        return prevRow[m]
     }
 
     fun bestSubstringSimilarity(

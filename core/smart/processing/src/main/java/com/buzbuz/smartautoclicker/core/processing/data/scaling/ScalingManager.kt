@@ -155,7 +155,12 @@ class ScalingManager @Inject constructor(
             detectionArea = detectionArea
                 .scaleDown()
                 .coerceIn(bounds = scaledScreenSize.toArea())
-                .ensureMinSize()
+                .ensureMinSize(),
+            colorSampleArea = colorSampleArea
+                ?.takeIf { !it.isEmpty }
+                ?.scaleDown()
+                ?.coerceIn(bounds = scaledScreenSize.toArea())
+                ?.ensureMinSize(),
         )
 
     private fun ScreenCondition.Number.toNumberScalingInfo(scaledScreenSize: Point): ScreenConditionScalingInfo.Number =

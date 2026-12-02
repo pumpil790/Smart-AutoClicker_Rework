@@ -70,6 +70,8 @@ namespace smartautoclicker {
         TextMatchingResult* detectNumber(const cv::Rect& roi, int threshold, NumberFormat numberFormat);
 
         TextReadResult readText(const char* recognitionModelId, const cv::Rect& roi);
+
+        bool computeMeanLab(const cv::Rect& roi, float outLab[3]) const;
     };
 }
 

@@ -20,9 +20,13 @@ import android.content.Context
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.buzbuz.smartautoclicker.core.domain.model.condition.LabColor
 import com.buzbuz.smartautoclicker.core.domain.model.condition.TextMatchType
+import com.buzbuz.smartautoclicker.core.domain.model.condition.parseWordlistEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -219,5 +223,107 @@ class TextMatchingAndWordlistTests {
             foldCyrillicHomoglyphs = false,
         )
         assertFalse(matched)
+    }
+
+    @Test
+    fun matchText_fuzzyFull_rejectsShortSubstringAndHandlesMergedSpacesAndCases() {
+        val (falsePositiveMatched, falsePositiveScore) = TextMatchingUtils.matchText(
+            recognizedText = "Королевский макияж",
+            targetText = "Королева",
+            matchType = TextMatchType.FUZZY_FULL,
+            thresholdPercent = 80,
+            foldCyrillicHomoglyphs = true,
+        )
+        assertFalse("FUZZY_FULL must reject short substring match, score=$falsePositiveScore", falsePositiveMatched)
+        assertTrue("Expected score < 50%, got $falsePositiveScore", falsePositiveScore < 50.0)
+
+        val (mergedMatched, mergedScore) = TextMatchingUtils.matchText(
+            recognizedText = "Нежноеплатье",
+            targetText = "Нежное платье",
+            matchType = TextMatchType.FUZZY_FULL,
+            thresholdPercent = 80,
+            foldCyrillicHomoglyphs = true,
+        )
+        assertTrue(mergedMatched)
+        assertEquals(100.0, mergedScore, 0.01)
+
+        val (caseMatched, caseScore) = TextMatchingUtils.matchText(
+            recognizedText = "Достойную прическу",
+            targetText = "Достойная причёска",
+            matchType = TextMatchType.FUZZY_FULL,
+            thresholdPercent = 80,
+            foldCyrillicHomoglyphs = true,
+        )
+        assertTrue("Expected Russian case variant >=80%, got $caseScore", caseMatched)
+        assertTrue(caseScore >= 80.0)
+    }
+
+    @Test
+    fun parseWordlistEntry_parsesLabAndLegacyEntries() {
+        val withLab = parseWordlistEntry("Интересный вариант|70.6,135.4,141.0")
+        assertEquals("Интересный вариант", withLab.text)
+        assertNotNull(withLab.lab)
+        assertEquals(70.6f, withLab.lab!!.l, 0.01f)
+        assertEquals(135.4f, withLab.lab!!.a, 0.01f)
+        assertEquals(141.0f, withLab.lab!!.b, 0.01f)
+
+        val legacy = parseWordlistEntry("Нежное платье")
+        assertEquals("Нежное платье", legacy.text)
+        assertNull(legacy.lab)
+
+        val malformed = parseWordlistEntry("Интересный вариант|bad,data,here")
+        assertEquals("Интересный вариант", malformed.text)
+        assertNull(malformed.lab)
+    }
+
+    @Test
+    fun wordlistRepository_labDeduplicationAndLegacyUpgrade() {
+        // Legacy entry without Lab color
+        wordlistRepository.saveEntries("wardrobe", listOf("Интересный вариант"))
+
+        // Appending with Lab upgrades legacy entry in place (no duplicate line)
+        assertTrue(
+            wordlistRepository.appendEntry(
+                listName = "wardrobe",
+                rawEntry = "Интересный вариант",
+                deduplicate = true,
+                foldCyrillicHomoglyphs = true,
+                lab = LabColor(70.6f, 135.4f, 141.0f),
+                colorToleranceLab = 18.0f,
+            )
+        )
+        assertEquals(listOf("Интересный вариант|70.6,135.4,141.0"), wordlistRepository.readEntries("wardrobe"))
+
+        // Same color within tolerance (dLab = 0.2 <= 18) -> skipped as duplicate
+        assertFalse(
+            wordlistRepository.appendEntry(
+                listName = "wardrobe",
+                rawEntry = "Интересный вариант",
+                deduplicate = true,
+                foldCyrillicHomoglyphs = true,
+                lab = LabColor(70.8f, 135.3f, 141.1f),
+                colorToleranceLab = 18.0f,
+            )
+        )
+        assertEquals(1, wordlistRepository.readEntries("wardrobe").size)
+
+        // Different hair color with same name (dLab = 57.9 > 18) -> appended as second entry!
+        assertTrue(
+            wordlistRepository.appendEntry(
+                listName = "wardrobe",
+                rawEntry = "Интересный вариант",
+                deduplicate = true,
+                foldCyrillicHomoglyphs = true,
+                lab = LabColor(127.4f, 140.9f, 150.6f),
+                colorToleranceLab = 18.0f,
+            )
+        )
+        assertEquals(
+            listOf(
+                "Интересный вариант|70.6,135.4,141.0",
+                "Интересный вариант|127.4,140.9,150.6",
+            ),
+            wordlistRepository.readEntries("wardrobe"),
+        )
     }
 }

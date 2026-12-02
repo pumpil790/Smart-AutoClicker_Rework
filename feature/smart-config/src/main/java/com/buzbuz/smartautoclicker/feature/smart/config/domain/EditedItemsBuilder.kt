@@ -36,6 +36,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.CaptureText
 import com.buzbuz.smartautoclicker.core.domain.model.action.ChangeCounter
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.Gesture
+import com.buzbuz.smartautoclicker.core.domain.model.action.InputText
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Notification
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
@@ -517,6 +518,17 @@ class EditedItemsBuilder internal constructor(
             deduplicate = true,
         )
 
+    fun createNewInputText(context: Context): InputText =
+        InputText(
+            id = actionsIdCreator.generateNewIdentifier(),
+            eventId = getEditedEventIdOrThrow(),
+            name = defaultValues.inputTextName(context),
+            priority = 0,
+            textToInput = "",
+            clearBeforeInput = true,
+            pressEnterAfter = true,
+        )
+
     fun createNewActionFrom(from: Action, eventId: Identifier = getEditedEventIdOrThrow()): Action = when (from) {
         is Click -> createNewClickFrom(from, eventId)
         is Gesture -> createNewGestureFrom(from, eventId)
@@ -528,6 +540,7 @@ class EditedItemsBuilder internal constructor(
         is SystemAction -> createNewSystemActionFrom(from, eventId)
         is SetText -> createNewSetTextFrom(from, eventId)
         is CaptureText -> createNewCaptureTextFrom(from, eventId)
+        is InputText -> createNewInputTextFrom(from, eventId)
     }
 
     private fun createNewClickFrom(from: Click, eventId: Identifier): Click =
@@ -738,6 +751,15 @@ class EditedItemsBuilder internal constructor(
             name = "" + from.name,
             detectionArea = Rect(from.detectionArea),
             targetName = "" + from.targetName,
+            colorSampleArea = from.colorSampleArea?.let { Rect(it) },
+        )
+
+    private fun createNewInputTextFrom(from: InputText, eventId: Identifier): InputText =
+        from.copy(
+            id = actionsIdCreator.generateNewIdentifier(),
+            eventId = eventId,
+            name = "" + from.name,
+            textToInput = "" + from.textToInput,
         )
 
     private fun getEditedScenarioIdOrThrow(): Identifier =

@@ -26,6 +26,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.buzbuz.smartautoclicker.code.smart.detectionmodels.text.domain.OCRAlphabet
 import com.buzbuz.smartautoclicker.core.base.identifier.Identifier
 import com.buzbuz.smartautoclicker.core.common.actions.AndroidActionExecutor
+import com.buzbuz.smartautoclicker.core.common.actions.model.InputTextResult
 import com.buzbuz.smartautoclicker.core.detection.DetectionResult
 import com.buzbuz.smartautoclicker.core.detection.ImageDetector
 import com.buzbuz.smartautoclicker.core.detection.TextReadResult
@@ -35,6 +36,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.AND
 import com.buzbuz.smartautoclicker.core.domain.model.EXACT
 import com.buzbuz.smartautoclicker.core.domain.model.action.CaptureText
 import com.buzbuz.smartautoclicker.core.domain.model.action.ChangeCounter
+import com.buzbuz.smartautoclicker.core.domain.model.action.InputText
 import com.buzbuz.smartautoclicker.core.domain.model.action.ToggleEvent
 import com.buzbuz.smartautoclicker.core.domain.model.action.toggleevent.EventToggle
 import com.buzbuz.smartautoclicker.core.domain.model.condition.ScreenCondition
@@ -47,6 +49,8 @@ import com.buzbuz.smartautoclicker.core.domain.wordlists.WordlistRepository
 import com.buzbuz.smartautoclicker.core.processing.data.processor.ScenarioProcessor
 import com.buzbuz.smartautoclicker.core.processing.data.scaling.ScalingManager
 import io.mockk.MockKAnnotations
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.RelaxedMockK
 import io.mockk.verify
@@ -449,6 +453,221 @@ class TextListAndCaptureProcessingTests {
         // Both EXACT_NORMALIZED match AND capture deduplication fold Cyrillic homoglyphs
         assertEquals(1.0, processor.processingState.getCounterValue("hits")!!, 0.001)
         assertEquals(listOf("Королевское одеяние"), wordlistRepository.readEntries("wardrobe"))
+
+        processor.onScenarioEnd()
+    }
+
+    @Test
+    fun labColorFingerprint_distinguishesHairColorsAndCapturesSecondColor() = runTest {
+        wordlistRepository.saveEntries("wardrobe", listOf("Интересный вариант|70.6,135.4,141.0"))
+
+        val colorArea = Rect(528, 326, 672, 374)
+        val evOwnedId = Identifier(databaseId = 30L)
+        val evNewId = Identifier(databaseId = 31L)
+        val scenarioId = Identifier(databaseId = 300L)
+
+        val ownedEvent = ScreenEvent(
+            id = evOwnedId,
+            scenarioId = scenarioId,
+            name = "Owned with Lab",
+            conditionOperator = AND,
+            priority = 0,
+            enabledOnStart = true,
+            keepDetecting = false,
+            cooldownMs = 0L,
+            conditions = listOf(
+                ScreenCondition.TextListCheck(
+                    id = Identifier(databaseId = 301L),
+                    eventId = evOwnedId,
+                    name = "Check Lab",
+                    threshold = 80,
+                    shouldBeDetected = true,
+                    priority = 0,
+                    detectionArea = titleArea,
+                    alphabet = OCRAlphabet.CYRILLIC,
+                    compareMode = TextListCompareMode.IN_FILE_LIST,
+                    matchType = TextMatchType.FUZZY_FULL,
+                    targetName = "wardrobe",
+                    colorSampleArea = colorArea,
+                    colorToleranceLab = 18.0f,
+                )
+            ),
+            actions = listOf(
+                ChangeCounter(
+                    id = Identifier(databaseId = 3001L),
+                    eventId = evOwnedId,
+                    name = "Owned +1",
+                    priority = 0,
+                    counterName = "owned_hits",
+                    operation = ChangeCounter.OperationType.ADD,
+                    operationValue = CounterOperationValue.Number(1.0),
+                )
+            ),
+        )
+
+        val newEvent = ScreenEvent(
+            id = evNewId,
+            scenarioId = scenarioId,
+            name = "Learn new color",
+            conditionOperator = AND,
+            priority = 1,
+            enabledOnStart = true,
+            keepDetecting = false,
+            cooldownMs = 0L,
+            conditions = listOf(
+                ScreenCondition.Image(
+                    id = Identifier(databaseId = 311L),
+                    eventId = evNewId,
+                    name = "Arrow",
+                    threshold = 4,
+                    shouldBeDetected = true,
+                    priority = 0,
+                    path = "arrow.png",
+                    area = arrowArea,
+                    detectionType = EXACT,
+                )
+            ),
+            actions = listOf(
+                CaptureText(
+                    id = Identifier(databaseId = 3101L),
+                    eventId = evNewId,
+                    name = "Capture with Lab",
+                    detectionArea = titleArea,
+                    alphabet = OCRAlphabet.CYRILLIC,
+                    targetType = CaptureText.TargetType.FILE_LIST,
+                    targetName = "wardrobe",
+                    deduplicate = true,
+                    colorSampleArea = colorArea,
+                    colorToleranceLab = 18.0f,
+                )
+            ),
+        )
+
+        val screenEvents = listOf(ownedEvent, newEvent)
+        scalingManager.startScaling(quality = 10000.0, screenEvents = screenEvents)
+
+        val processor = ScenarioProcessor(
+            processingTag = "test_lab",
+            imageDetector = mockImageDetector,
+            scalingManager = scalingManager,
+            randomize = false,
+            screenEvents = screenEvents,
+            triggerEvents = emptyList(),
+            counters = listOf(Counter(counterName = "owned_hits", defaultValue = 0.0, scenarioId = scenarioId)),
+            androidExecutor = mockAndroidExecutor,
+            bitmapSupplier = { _, _, _ -> mockArrowBitmap },
+            onStopRequested = {},
+            progressListener = null,
+            wordlistRepository = wordlistRepository,
+        )
+
+        processor.onScenarioStart(context)
+
+        // Frame 1: Same hairstyle on another race skin -> dLab = 0.2 <= 18 -> MATCH!
+        every { mockImageDetector.readText("CYRILLIC", any()) } returns
+            TextReadResult("Интересный вариант", 0.95, titleArea)
+        every { mockImageDetector.computeMeanLab(any()) } returns floatArrayOf(70.8f, 135.3f, 141.1f)
+        processor.process(mockScreenBitmap)
+        assertEquals(1.0, processor.processingState.getCounterValue("owned_hits")!!, 0.001)
+        assertEquals(1, wordlistRepository.readEntries("wardrobe").size)
+
+        // Frame 2: Same name, different hair color -> dLab = 57.9 > 18 -> NO MATCH, captured as 2nd entry!
+        every { mockImageDetector.computeMeanLab(any()) } returns floatArrayOf(127.4f, 140.9f, 150.6f)
+        processor.process(mockScreenBitmap)
+        assertEquals(1.0, processor.processingState.getCounterValue("owned_hits")!!, 0.001)
+        assertEquals(
+            listOf(
+                "Интересный вариант|70.6,135.4,141.0",
+                "Интересный вариант|127.4,140.9,150.6",
+            ),
+            wordlistRepository.readEntries("wardrobe"),
+        )
+
+        // Frame 3: Seeing the 2nd hair color again -> now recognized as OWNED!
+        every { mockImageDetector.computeMeanLab(any()) } returns floatArrayOf(127.3f, 141.0f, 150.5f)
+        processor.process(mockScreenBitmap)
+        assertEquals(2.0, processor.processingState.getCounterValue("owned_hits")!!, 0.001)
+
+        processor.onScenarioEnd()
+    }
+
+    @Test
+    fun inputTextAction_invokesAndroidExecutorWithCyrillicAndCoords() = runTest {
+        coEvery {
+            mockAndroidExecutor.inputText(any(), any(), any(), any(), any(), any(), any())
+        } returns InputTextResult(method = "SET_TEXT", enterStatus = "BUTTON_CLICK")
+
+        val evId = Identifier(databaseId = 40L)
+        val scenarioId = Identifier(databaseId = 400L)
+        val event = ScreenEvent(
+            id = evId,
+            scenarioId = scenarioId,
+            name = "Riddle 1",
+            conditionOperator = AND,
+            priority = 0,
+            enabledOnStart = true,
+            keepDetecting = false,
+            cooldownMs = 0L,
+            conditions = listOf(
+                ScreenCondition.Image(
+                    id = Identifier(databaseId = 401L),
+                    eventId = evId,
+                    name = "Prompt",
+                    threshold = 4,
+                    shouldBeDetected = true,
+                    priority = 0,
+                    path = "arrow.png",
+                    area = arrowArea,
+                    detectionType = EXACT,
+                )
+            ),
+            actions = listOf(
+                InputText(
+                    id = Identifier(databaseId = 4001L),
+                    eventId = evId,
+                    name = "Enter Зазеркалье",
+                    priority = 0,
+                    textToInput = "Зазеркалье",
+                    clearBeforeInput = true,
+                    pressEnterAfter = true,
+                    inputFieldX = 600,
+                    inputFieldY = 900,
+                    confirmX = 1050,
+                    confirmY = 900,
+                )
+            ),
+        )
+
+        scalingManager.startScaling(quality = 10000.0, screenEvents = listOf(event))
+        val processor = ScenarioProcessor(
+            processingTag = "test_input_text",
+            imageDetector = mockImageDetector,
+            scalingManager = scalingManager,
+            randomize = false,
+            screenEvents = listOf(event),
+            triggerEvents = emptyList(),
+            counters = emptyList(),
+            androidExecutor = mockAndroidExecutor,
+            bitmapSupplier = { _, _, _ -> mockArrowBitmap },
+            onStopRequested = {},
+            progressListener = null,
+            wordlistRepository = wordlistRepository,
+        )
+
+        processor.onScenarioStart(context)
+        processor.process(mockScreenBitmap)
+
+        coVerify(exactly = 1) {
+            mockAndroidExecutor.inputText(
+                text = "Зазеркалье",
+                clearBeforeInput = true,
+                pressEnterAfter = true,
+                inputFieldX = 600,
+                inputFieldY = 900,
+                confirmX = 1050,
+                confirmY = 900,
+            )
+        }
 
         processor.onScenarioEnd()
     }

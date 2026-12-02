@@ -229,6 +229,30 @@ class NativeDetector private constructor() : ImageDetector {
         }
     }
 
+    override fun computeMeanLab(area: Rect): FloatArray? {
+        if (isClosed || area.isEmpty) return null
+
+        return try {
+            val outLab = FloatArray(3)
+            val ok = computeMeanLabNative(
+                x = area.left,
+                y = area.top,
+                width = area.width(),
+                height = area.height(),
+                outLab = outLab,
+            )
+            if (ok) outLab else null
+        } catch (ex: Exception) {
+            ex.throwWithKeys(
+                keys = mapOf(
+                    "screenSize" to "${screenDimensions.x}x${screenDimensions.y}",
+                    "area" to area.toString(),
+                ),
+            )
+            null
+        }
+    }
+
     override fun releaseScreenBitmap(screenBitmap: Bitmap) {
         if (isClosed) return
         releaseScreenImage(screenBitmap)
@@ -353,6 +377,14 @@ class NativeDetector private constructor() : ImageDetector {
         height: Int,
         outMetrics: DoubleArray,
     ): String?
+
+    private external fun computeMeanLabNative(
+        x: Int,
+        y: Int,
+        width: Int,
+        height: Int,
+        outLab: FloatArray,
+    ): Boolean
 
     /** Native method for releasing the screen image resources set with [setScreenImage]. */
     private external fun releaseScreenImage(screenBitmap: Bitmap)

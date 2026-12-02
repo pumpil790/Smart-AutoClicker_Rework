@@ -114,4 +114,9 @@ data class ConditionEntity(
     @ColumnInfo(name = "text_list_mode") val textListMode: TextListCompareMode? = null,
     @ColumnInfo(name = "text_list_match_type") val textListMatchType: TextMatchType? = null,
     @ColumnInfo(name = "text_target_name") val textTargetName: String? = null,
+    @ColumnInfo(name = "color_sample_left") val colorSampleLeft: Int? = null,
+    @ColumnInfo(name = "color_sample_top") val colorSampleTop: Int? = null,
+    @ColumnInfo(name = "color_sample_right") val colorSampleRight: Int? = null,
+    @ColumnInfo(name = "color_sample_bottom") val colorSampleBottom: Int? = null,
+    @ColumnInfo(name = "color_tolerance_lab") val colorToleranceLab: Float? = null,
 ) : EntityWithId

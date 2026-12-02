@@ -698,4 +698,33 @@
     <string name="toast_wordlist_exported">Exported \"%1$s.txt\"</string>
     <string name="toast_wordlist_io_error">Failed to read/write .txt file</string>
 
+    <!-- v5: Lab color fingerprint, FUZZY_FULL & INPUT_TEXT ========================================================= -->
+
+    <string name="default_input_text_name">Input text</string>
+    <string name="item_input_text_title">Input text (Cyrillic / Unity)</string>
+    <string name="item_input_text_desc">Input UTF-8 text via Accessibility and confirm with Enter</string>
+    <string name="item_input_text_details_text">Input \"%1$s\"</string>
+    <string name="item_input_text_details_empty">Empty text</string>
+
+    <string name="dialog_title_input_text_action">Input text</string>
+    <string name="field_input_text_value_label">Text to input</string>
+    <string name="field_input_text_clear_title">Clear before input</string>
+    <string name="field_input_text_clear_desc_disabled">Append to existing text in field</string>
+    <string name="field_input_text_clear_desc_enabled">Replace existing text in field</string>
+    <string name="field_input_text_enter_title">Press Enter after input</string>
+    <string name="field_input_text_enter_desc_disabled">Do not confirm after input</string>
+    <string name="field_input_text_enter_desc_enabled">Confirm via Enter, OK button, or coordinates</string>
+    <string name="field_input_text_field_x_label">Input field X (optional)</string>
+    <string name="field_input_text_field_y_label">Input field Y (optional)</string>
+    <string name="field_input_text_confirm_x_label">Confirm button X (optional)</string>
+    <string name="field_input_text_confirm_y_label">Confirm button Y (optional)</string>
+
+    <string name="field_text_list_match_type_desc_fuzzy_full">Full-string fuzzy match (ignores merged spaces, no substrings)</string>
+    <string name="field_color_lab_enable_title">Use area color (Lab)</string>
+    <string name="field_color_lab_enable_desc_disabled">Match by text only</string>
+    <string name="field_color_lab_enable_desc_enabled">Include CIE Lab color fingerprint of selected area</string>
+    <string name="field_color_lab_area_title">Color sample area (Lab)</string>
+    <string name="field_color_lab_area_unset">Not selected</string>
+    <string name="field_color_lab_tolerance_label">Color tolerance ΔLab (default 18)</string>
+
 </resources>

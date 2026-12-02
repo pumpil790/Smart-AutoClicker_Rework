@@ -64,6 +64,7 @@ class SmartActionsLegacyViewModel @Inject constructor(
         add(ActionTypeChoice.Gesture)
         add(ActionTypeChoice.Pause)
         add(ActionTypeChoice.SetText)
+        add(ActionTypeChoice.InputText)
         if (editionRepository.editionState.getEditedEvent() is com.buzbuz.smartautoclicker.core.domain.model.event.ScreenEvent) {
             add(ActionTypeChoice.CaptureText)
         }

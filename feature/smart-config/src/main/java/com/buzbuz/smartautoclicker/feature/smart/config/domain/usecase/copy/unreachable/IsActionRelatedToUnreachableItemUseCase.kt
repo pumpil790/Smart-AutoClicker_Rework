@@ -23,6 +23,7 @@ import com.buzbuz.smartautoclicker.core.domain.model.action.CaptureText
 import com.buzbuz.smartautoclicker.core.domain.model.action.ChangeCounter
 import com.buzbuz.smartautoclicker.core.domain.model.action.Click
 import com.buzbuz.smartautoclicker.core.domain.model.action.Gesture
+import com.buzbuz.smartautoclicker.core.domain.model.action.InputText
 import com.buzbuz.smartautoclicker.core.domain.model.action.Intent
 import com.buzbuz.smartautoclicker.core.domain.model.action.Notification
 import com.buzbuz.smartautoclicker.core.domain.model.action.Pause
@@ -59,6 +60,7 @@ class IsActionRelatedToUnreachableItemUseCase @Inject constructor(
 
             // Nothing is referenced in those actions
             is CaptureText,
+            is InputText,
             is Intent,
             is Pause,
             is SystemAction -> false

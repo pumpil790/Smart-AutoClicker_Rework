@@ -21,6 +21,7 @@ import android.graphics.Rect
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.buzbuz.smartautoclicker.core.domain.model.action.CaptureText
+import com.buzbuz.smartautoclicker.feature.smart.config.R
 import com.buzbuz.smartautoclicker.feature.smart.config.domain.EditionRepository
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.formatters.getDisplayNameResId
 import com.buzbuz.smartautoclicker.feature.smart.config.ui.common.formatters.toAreaDisplayText
@@ -79,8 +80,34 @@ class CaptureTextViewModel @Inject constructor(
         updateEditedAction { it.copy(deduplicate = !it.deduplicate) }
     }
 
+    private var cachedColorSampleArea: Rect? = null
+
     fun setDetectionArea(area: Rect) {
         updateEditedAction { it.copy(detectionArea = area) }
+    }
+
+    fun toggleColorLabEnabled() {
+        updateEditedAction { action ->
+            if (action.colorSampleArea != null) {
+                if (!action.colorSampleArea!!.isEmpty) {
+                    cachedColorSampleArea = Rect(action.colorSampleArea)
+                }
+                action.copy(colorSampleArea = null)
+            } else {
+                action.copy(colorSampleArea = cachedColorSampleArea?.let { Rect(it) } ?: Rect())
+            }
+        }
+    }
+
+    fun setColorSampleArea(area: Rect) {
+        cachedColorSampleArea = Rect(area)
+        updateEditedAction { it.copy(colorSampleArea = area) }
+    }
+
+    fun setColorToleranceLab(raw: String) {
+        val parsed = raw.trim().replace(',', '.').toFloatOrNull() ?: return
+        val clamped = parsed.coerceIn(1f, 255f)
+        updateEditedAction { it.copy(colorToleranceLab = clamped) }
     }
 
     private fun updateEditedAction(closure: (oldValue: CaptureText) -> CaptureText?) {
@@ -91,8 +118,20 @@ class CaptureTextViewModel @Inject constructor(
         }
     }
 
-    private fun CaptureText.toUiState(context: Context): CaptureTextUiState =
-        CaptureTextUiState(
+    private fun CaptureText.toUiState(context: Context): CaptureTextUiState {
+        val colorArea = colorSampleArea
+        val isLabEnabled = colorArea != null
+        val colorAreaDesc = when {
+            colorArea == null || colorArea.isEmpty -> context.getString(R.string.field_color_lab_area_unset)
+            else -> colorArea.toAreaDisplayText(context)
+        }
+        val tolText = if (colorToleranceLab % 1f == 0f) {
+            colorToleranceLab.toInt().toString()
+        } else {
+            colorToleranceLab.toString()
+        }
+
+        return CaptureTextUiState(
             canBeSaved = isComplete(),
             name = name ?: "",
             nameError = name.isNullOrEmpty(),
@@ -103,5 +142,10 @@ class CaptureTextViewModel @Inject constructor(
             detectionAreaDescription = detectionArea.toAreaDisplayText(context),
             detectionAreaError = detectionArea.isEmpty,
             alphabetDesc = context.getString(alphabet.getDisplayNameResId()),
+            isColorLabEnabled = isLabEnabled,
+            colorSampleAreaDescription = colorAreaDesc,
+            colorSampleAreaError = isLabEnabled && colorArea.isEmpty,
+            colorToleranceLabText = tolText,
         )
+    }
 }

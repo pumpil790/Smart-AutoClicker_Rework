@@ -55,6 +55,8 @@ enum class ActionType {
     TEXT,
     /** Capture text from a screen region into a string variable or a wordlist file. */
     CAPTURE_TEXT,
+    /** Input text (Cyrillic & Latin) into a focused or tapped input field, including Unity TouchScreenKeyboard. */
+    INPUT_TEXT,
 }
 
 
@@ -122,6 +124,8 @@ enum class TextMatchType {
     EXACT_NORMALIZED,
     /** Fuzzy similarity / substring match using codepoint Damerau-Levenshtein distance and threshold. */
     FUZZY_SUBSTRING,
+    /** Full-string fuzzy similarity using codepoint Damerau-Levenshtein distance without sliding window. */
+    FUZZY_FULL,
 }
 
 /** Target destination for [ActionType.CAPTURE_TEXT]. */
